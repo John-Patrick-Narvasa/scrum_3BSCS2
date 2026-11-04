@@ -1,10 +1,6 @@
 {
-"compilerOptions": {
-  "rootDir": ".",
-  "paths": {
-    "@/*": ["./src/*"]
-  },
-  "target": "ES2017",
+  "compilerOptions": {
+    "target": "ES2017",
     "lib": [
       "dom",
       "dom.iterable",
@@ -20,12 +16,17 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "rootDir": ".",
     "jsx": "react-jsx",
     "plugins": [
       {
         "name": "next"
       }
-    ]
+    ],
+    // "baseUrl": "./",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": [
     "next-env.d.ts",
@@ -36,7 +37,6 @@
     "**/*.tsx"
   ],
   "exclude": [
-    "node_modules",
-    "test"
+    "node_modules"
   ]
 }

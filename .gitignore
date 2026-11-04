@@ -1,11 +1,5 @@
-command.txt
-hopedb.sql
-folderbase.md
-.env.example
-.env.local
 node_modules
-generate_prompts.py
-# Generated build output
-.next/
-tsconfig.tsbuildinfo
-.vercel/
+.env.local
+.next
+.venv
+.codegraphy/*

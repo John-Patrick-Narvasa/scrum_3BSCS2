@@ -1,26 +1,30 @@
-import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
+// src/app/layout.tsx
+// Browser tab seal (favicon) is generated in `src/app/icon.tsx`.
+// Overall UI seal logo (Navbar, Homepage, Auth pages) is defined in `src/components/LogoSeal.tsx`.
 import './globals.css'
-
-export const metadata: Metadata = {
-  title: 'Hope, Inc. ERP',
-  description: 'Enterprise Resource Planning system for Hope, Inc. with HR, Sales, Products, and Customer management.',
-  openGraph: {
-    title: 'Hope, Inc. ERP',
-    description: 'Enterprise Resource Planning system for Hope, Inc. with HR, Sales, Products, and Customer management.',
-  },
-}
+import React from 'react'
+import type { Metadata } from 'next'
+import ThemeMotionInit from '@/components/ThemeMotionInit'
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: ReactNode
-}>) {
+}: {
+  children: React.ReactNode
+}) {
   return (
     <html lang="en">
-      <body className="antialiased bg-cream-bg text-charcoal-text min-h-screen">
+      <body>
+        <ThemeMotionInit />
         {children}
       </body>
     </html>
   )
+}
+
+export const metadata: Metadata = {
+  title: 'Hope, Inc. ERP',
+  description: 'Enterprise Resource Planning & Operations Portal',
+  verification: {
+    google: 'PASTE_YOUR_SEARCH_CONSOLE_CONTENT_TOKEN_HERE',
+  },
 }

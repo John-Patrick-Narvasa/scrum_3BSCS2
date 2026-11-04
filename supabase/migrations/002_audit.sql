@@ -10,7 +10,7 @@
 -- =====================================================================
 
 -- 1. Central audit table ------------------------------------------------
-CREATE TABLE audit_log (
+CREATE TABLE IF NOT EXISTS audit_log (
     audit_id    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     table_name  VARCHAR(30) NOT NULL,
     action      VARCHAR(7)  NOT NULL CHECK (action IN ('ADD','EDIT','DELETE','RESTORE')),

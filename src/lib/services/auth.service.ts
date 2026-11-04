@@ -1,723 +1,435 @@
+// ============================================================================
+// AUTHENTICATION SERVICE
+// Refactored per Clarified Logic Flows:
+//   1. Register:
+//      - Path A: Real email domain check, account existence check, password matching,
+//                account creation with 'pending' status.
+//      - Path B: Google Sign-in registration handling.
+//   2. Login:
+//      - Path A: Verify email & password credentials. If correct, proceed to
+//                dashboard (including [pending state] for unapproved accounts).
+//      - Path B: Google Sign-in login. Checks if account exists.
+//   3. Reset (Forgot Password):
+//      - Checks if email exists -> sends 6-digit OTP -> verifies OTP -> changes password.
+//   4. Set Pass (When Logged In):
+//      - Verifies past password; if incorrect, allows navigation to recovery;
+//        if correct, updates password.
+// ============================================================================
+import { cache } from 'react'
+import { createClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
-import {
-  UserSession,
-  Role,
-  AccountStatus,
-  AppUser,
-  CANONICAL_RIGHTS,
-  MODULE_NAMES,
-} from '@/types'
 import {
   LoginInput,
   RegisterInput,
-  ResetPasswordInput,
-  SetPasswordInput,
+  ForgotPasswordInput,
 } from '@/lib/validations/auth.schema'
-import { createClient } from '@/lib/supabase/server'
 
-const SESSION_COOKIE_NAME = 'hope_erp_session'
-
-// Global in-memory store so changes persist across server requests in this container
-interface ERPStore {
-  users: (AppUser & { passwordHash: string })[]
-  userRights: Record<string, string[]> // userId -> rights array
-  resetTokens: Record<string, { userId: string; expiresAt: number; used: boolean }>
-  auditLogs: Array<{
-    id: string
-    tableName: string
-    action: string
-    recordKey: string
-    actionBy: string
-    actionAt: string
-    details: string
-  }>
+export const ROLE_PRESETS: Record<
+  string,
+  { label: string; role: 'user' | 'admin' | 'superadmin'; rights: string[] }
+> = {
+  USER: {
+    label: 'Standard User (Read-Only)',
+    role: 'user',
+    rights: ['CUST_VIEW', 'EMP_VIEW', 'PROD_VIEW', 'SALE_VIEW', 'PAY_VIEW'],
+  },
+  HR_ADMIN: {
+    label: 'HR Admin',
+    role: 'user',
+    rights: [
+      'DEPT_VIEW', 'DEPT_ADD', 'DEPT_EDIT', 'DEPT_DEL',
+      'JOB_VIEW', 'JOB_ADD', 'JOB_EDIT', 'JOB_DEL',
+      'EMP_VIEW', 'EMP_ADD', 'EMP_EDIT', 'EMP_DEL',
+      'JHIST_VIEW', 'JHIST_ADD', 'JHIST_EDIT', 'JHIST_DEL',
+      'REP_ACTEMP', 'REP_ALLEMP', 'REP_JOBHIST',
+    ],
+  },
+  CUST_ADMIN: {
+    label: 'Customer Admin',
+    role: 'user',
+    rights: [
+      'CUST_VIEW', 'CUST_ADD', 'CUST_EDIT', 'CUST_DEL',
+      'REP_TOPCUST',
+    ],
+  },
+  PROD_ADMIN: {
+    label: 'Product Admin',
+    role: 'user',
+    rights: [
+      'PROD_VIEW', 'PROD_ADD', 'PROD_EDIT', 'PROD_DEL',
+      'PRICE_VIEW', 'PRICE_ADD', 'PRICE_EDIT', 'PRICE_DEL',
+      'REP_PRODMASTER', 'REP_TOPPROD',
+    ],
+  },
+  SALES_ADMIN: {
+    label: 'Sales & Payments Admin',
+    role: 'user',
+    rights: [
+      'CUST_VIEW', 'EMP_VIEW', 'PROD_VIEW', 'PRICE_VIEW',
+      'SALE_VIEW', 'SALE_ADD', 'SALE_EDIT', 'SALE_DEL',
+      'SDTL_VIEW', 'SDTL_ADD', 'SDTL_EDIT', 'SDTL_DEL',
+      'PAY_VIEW', 'PAY_ADD', 'PAY_EDIT', 'PAY_DEL',
+      'REP_TOPSALES', 'REP_TOPCUST',
+    ],
+  },
+  ADMIN: {
+    label: 'System Admin',
+    role: 'admin',
+    rights: [],
+  },
+  SUPERADMIN: {
+    label: 'Superadmin (Full Access)',
+    role: 'superadmin',
+    rights: [],
+  },
 }
 
-const defaultSuperAdmin: AppUser & { passwordHash: string } = {
-  id: 'usr-00000001',
-  username: 'superadmin',
-  email: 'superadmin@hope.com',
-  full_name: 'John Patrick Narvasa',
-  role: 'superadmin',
-  status: 'active',
-  approved_by: 'system',
-  approved_at: '2026-10-01T00:00:00Z',
-  created_at: '2026-10-01T00:00:00Z',
-  stamp: 'ADD system 2026-10-01 08:00 AM',
-  is_deleted: false,
-  passwordHash: 'SuperAdmin123!',
-}
+// ============================================================================
+// FLOW 2 — LOGIN (Path A: Input Email & Password)
+// Decision: Correct inputs?
+//   - No: Invalid email or password error (or unregistered account)
+//   - Yes: Proceed to dashboard [pending state if status == 'pending']
+// ============================================================================
+export async function authenticateUserCredentials(input: LoginInput) {
+  const supabase = await createClient()
+  const trimmedEmail = input.email.trim().toLowerCase()
 
-const defaultAdmin: AppUser & { passwordHash: string } = {
-  id: 'usr-00000002',
-  username: 'admin',
-  email: 'admin@hope.com',
-  full_name: 'Keith Marlou Aldueza',
-  role: 'admin',
-  status: 'active',
-  approved_by: 'superadmin',
-  approved_at: '2026-10-02T00:00:00Z',
-  created_at: '2026-10-02T00:00:00Z',
-  stamp: 'ADD superadmin 2026-10-02 09:30 AM',
-  is_deleted: false,
-  passwordHash: 'Admin123!',
-}
+  // 1. Authenticate credentials directly with Supabase Auth
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: trimmedEmail,
+    password: input.password,
+  })
 
-const defaultUser: AppUser & { passwordHash: string } = {
-  id: 'usr-00000003',
-  username: 'user',
-  email: 'user@hope.com',
-  full_name: 'Nathaniel Ashley Ellacer',
-  role: 'user',
-  status: 'active',
-  approved_by: 'admin',
-  approved_at: '2026-10-03T00:00:00Z',
-  created_at: '2026-10-03T00:00:00Z',
-  stamp: 'ADD admin 2026-10-03 10:15 AM',
-  is_deleted: false,
-  passwordHash: 'User123!',
-}
-
-const defaultPendingUser: AppUser & { passwordHash: string } = {
-  id: 'usr-00000004',
-  username: 'pending',
-  email: 'pending@hope.com',
-  full_name: 'Ivan Abduhadi',
-  role: 'user',
-  status: 'pending',
-  approved_by: null,
-  approved_at: null,
-  created_at: '2026-10-15T00:00:00Z',
-  stamp: 'ADD system 2026-10-15 02:00 PM',
-  is_deleted: false,
-  passwordHash: 'Pending123!',
-}
-
-declare global {
-  // eslint-disable-next-line no-var
-  var __hope_erp_store__: ERPStore | undefined
-}
-
-function getStore(): ERPStore {
-  if (!globalThis.__hope_erp_store__) {
-    globalThis.__hope_erp_store__ = {
-      users: [defaultSuperAdmin, defaultAdmin, defaultUser, defaultPendingUser],
-      userRights: {
-        'usr-00000001': [...CANONICAL_RIGHTS],
-        'usr-00000002': [
-          'CUST_ADD',
-          'CUST_EDIT',
-          'PROD_ADD',
-          'PROD_EDIT',
-          'EMP_ADD',
-          'EMP_EDIT',
-          'SALE_ADD',
-          'PAY_VIEW',
-        ],
-        'usr-00000003': [
-          'CUST_ADD',
-          'PROD_ADD',
-          'SALE_ADD',
-          'REP_TOPCUST',
-        ],
-        'usr-00000004': [],
-      },
-      resetTokens: {
-        'demo-token-123': {
-          userId: 'usr-00000003',
-          expiresAt: Date.now() + 3600000 * 24,
-          used: false,
-        },
-      },
-      auditLogs: [
-        {
-          id: 'log-001',
-          tableName: 'app_user',
-          action: 'ADD',
-          recordKey: 'superadmin',
-          actionBy: 'system',
-          actionAt: '2026-10-01 08:00 AM',
-          details: 'Initialized superadmin account',
-        },
-        {
-          id: 'log-002',
-          tableName: 'app_user',
-          action: 'ADD',
-          recordKey: 'admin',
-          actionBy: 'superadmin',
-          actionAt: '2026-10-02 09:30 AM',
-          details: 'Designated admin account',
-        },
-      ],
-    }
-  }
-  return globalThis.__hope_erp_store__
-}
-
-export class AuthService {
-  /**
-   * Log into Hope, Inc. ERP
-   */
-  async login(input: LoginInput): Promise<UserSession> {
-    const store = getStore()
-    const identifier = input.emailOrUsername.trim().toLowerCase()
-    const password = input.password
-
-    // 1. Check in-memory store (supports seeded test accounts & freshly registered accounts)
-    const user = store.users.find(
-      (u) =>
-        (u.username.toLowerCase() === identifier || u.email.toLowerCase() === identifier) &&
-        !u.is_deleted
-    )
-
-    if (!user) {
-      // Also try supabase auth if configured
-      try {
-        const supabase = await createClient()
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: identifier,
-          password: password,
-        })
-        if (!error && data?.user) {
-          const session = this.buildSessionFromSupabaseUser(data.user)
-          await this.saveSessionCookie(session)
-          return session
-        }
-      } catch {
-        // Fall back to invalid credentials error
-      }
-      throw new Error('Invalid username/email or password')
-    }
-
-    // Verify password
-    if (user.passwordHash !== password) {
-      throw new Error('Invalid username/email or password')
-    }
-
-    // Check account status
-    if (user.status === 'blocked') {
-      throw new Error('This account has been blocked. Please contact a system administrator.')
-    }
-
-    const rights =
-      user.role === 'superadmin'
-        ? [...CANONICAL_RIGHTS]
-        : store.userRights[user.id] || []
-
-    const modules = this.deriveModulesFromRights(user.role, rights)
-
-    const session: UserSession = {
-      id: user.id,
-      username: user.username,
-      email: user.email,
-      fullName: user.full_name,
-      role: user.role,
-      status: user.status,
-      permissions: rights,
-      modules: modules,
-    }
-
-    await this.saveSessionCookie(session)
-
-    // Log login to audit
-    this.addAuditLog('auth', 'LOGIN', user.username, user.username, `Successful login by ${user.role}`)
-
-    return session
-  }
-
-  /**
-   * Register a new user in Hope, Inc. ERP (starts as pending per S1-DEV-02)
-   */
-  async register(input: RegisterInput): Promise<AppUser> {
-    const store = getStore()
-    const username = input.username.trim()
-    const email = input.email.trim().toLowerCase()
-
-    // Check uniqueness
-    const existingUsername = store.users.find(
-      (u) => u.username.toLowerCase() === username.toLowerCase() && !u.is_deleted
-    )
-    if (existingUsername) {
-      throw new Error('Username is already taken')
-    }
-
-    const existingEmail = store.users.find(
-      (u) => u.email.toLowerCase() === email && !u.is_deleted
-    )
-    if (existingEmail) {
-      throw new Error('An account with this email already exists')
-    }
-
-    const newId = `usr-${String(store.users.length + 1).padStart(8, '0')}`
-    const now = new Date()
-    const stampDate = now.toISOString().split('T')[0]
-    const stampTime = now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })
-
-    const newUser: AppUser & { passwordHash: string } = {
-      id: newId,
-      username: username,
-      email: email,
-      full_name: input.fullName.trim(),
-      role: 'user',
-      status: 'pending', // Per S1-DEV-02: new users start as pending
-      approved_by: null,
-      approved_at: null,
-      created_at: now.toISOString(),
-      stamp: `ADD system ${stampDate} ${stampTime}`,
-      is_deleted: false,
-      passwordHash: input.password,
-    }
-
-    store.users.push(newUser)
-    store.userRights[newId] = []
-
-    this.addAuditLog(
-      'app_user',
-      'ADD',
-      newUser.username,
-      'system',
-      `Registered new user account (${newUser.username}) with status PENDING`
-    )
-
-    return {
-      id: newUser.id,
-      username: newUser.username,
-      email: newUser.email,
-      full_name: newUser.full_name,
-      role: newUser.role,
-      status: newUser.status,
-      approved_by: newUser.approved_by,
-      approved_at: newUser.approved_at,
-      created_at: newUser.created_at,
-      stamp: newUser.stamp,
-      is_deleted: newUser.is_deleted,
-    }
-  }
-
-  /**
-   * Destroy user session
-   */
-  async logout(): Promise<void> {
-    const session = await this.getSession()
-    if (session) {
-      this.addAuditLog('auth', 'LOGOUT', session.username, session.username, 'User logged out')
-    }
-    const cookieStore = await cookies()
-    cookieStore.delete(SESSION_COOKIE_NAME)
+  if (error) {
+    // If sign in fails, check whether the account actually exists in the database
+    // using the SECURITY DEFINER RPC check_email_status to provide the correct error message
+    let accountExists = false
     try {
-      const supabase = await createClient()
-      await supabase.auth.signOut()
-    } catch {
-      // Ignore
-    }
-  }
-
-  /**
-   * Get active session from cookie
-   */
-  async getSession(): Promise<UserSession | null> {
-    try {
-      const cookieStore = await cookies()
-      const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)
-      if (!sessionCookie?.value) {
-        return null
-      }
-      const parsed = JSON.parse(sessionCookie.value) as UserSession
-      return parsed
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * Guard: ensure user is authenticated
-   */
-  async requireAuth(): Promise<UserSession> {
-    const session = await this.getSession()
-    if (!session) {
-      throw new Error('Unauthorized: Authentication required')
-    }
-    return session
-  }
-
-  /**
-   * Guard: require specific right code (e.g. CUST_ADD, SALE_ADD)
-   */
-  async requireRight(rightCode: string): Promise<UserSession> {
-    const session = await this.requireAuth()
-
-    if (session.status === 'blocked') {
-      throw new Error('Forbidden: Account is blocked')
-    }
-    if (session.status === 'pending') {
-      throw new Error('Forbidden: Account is pending administrator approval')
-    }
-
-    // Superadmin bypasses specific rights
-    if (session.role === 'superadmin') {
-      return session
-    }
-
-    if (!session.permissions.includes(rightCode)) {
-      throw new Error(`Forbidden: You do not possess the required right (${rightCode})`)
-    }
-
-    return session
-  }
-
-  /**
-   * Guard: require one of specified roles (e.g. ['admin', 'superadmin'])
-   */
-  async requireRole(allowedRoles: Role[]): Promise<UserSession> {
-    const session = await this.requireAuth()
-
-    if (session.status !== 'active') {
-      throw new Error(`Forbidden: Account must be active (current: ${session.status})`)
-    }
-
-    if (!allowedRoles.includes(session.role)) {
-      throw new Error(
-        `Forbidden: Insufficient role privilege. Required: ${allowedRoles.join(' or ')}`
-      )
-    }
-
-    return session
-  }
-
-  /**
-   * Request password reset token (S1-DEV-05)
-   */
-  async requestPasswordReset(email: string): Promise<{ token: string; message: string }> {
-    const store = getStore()
-    const user = store.users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase())
-    if (!user) {
-      // Avoid revealing whether account exists in public messages, but return token for testing
-      return {
-        token: '',
-        message: 'If that email address exists in our system, a password reset link has been dispatched.',
-      }
-    }
-
-    const token = `rst-${Math.random().toString(36).substring(2, 10)}${Date.now().toString(36)}`
-    store.resetTokens[token] = {
-      userId: user.id,
-      expiresAt: Date.now() + 3600000 * 2, // 2 hours
-      used: false,
-    }
-
-    this.addAuditLog(
-      'auth',
-      'PASSWORD_RESET_REQ',
-      user.username,
-      user.username,
-      `Password reset requested for ${user.email}`
-    )
-
-    return {
-      token,
-      message: 'Password reset token generated. Use this token or the link below to set a new password.',
-    }
-  }
-
-  /**
-   * Reset password with token (S1-DEV-05)
-   */
-  async resetPassword(input: ResetPasswordInput): Promise<void> {
-    const store = getStore()
-    const tokenRecord = store.resetTokens[input.token]
-
-    if (!tokenRecord) {
-      throw new Error('Invalid or non-existent password reset token')
-    }
-    if (tokenRecord.used) {
-      throw new Error('This password reset token has already been used')
-    }
-    if (Date.now() > tokenRecord.expiresAt) {
-      throw new Error('This password reset token has expired')
-    }
-
-    const user = store.users.find((u) => u.id === tokenRecord.userId)
-    if (!user) {
-      throw new Error('Associated user account was not found')
-    }
-
-    user.passwordHash = input.password
-    tokenRecord.used = true
-
-    this.addAuditLog(
-      'app_user',
-      'EDIT',
-      user.username,
-      user.username,
-      'Password successfully reset via token'
-    )
-  }
-
-  /**
-   * Set password on first login (S1-DEV-04)
-   */
-  async setPassword(userId: string, input: SetPasswordInput): Promise<void> {
-    const store = getStore()
-    const user = store.users.find((u) => u.id === userId && !u.is_deleted)
-    if (!user) {
-      throw new Error('User account not found')
-    }
-
-    user.passwordHash = input.password
-    this.addAuditLog(
-      'app_user',
-      'EDIT',
-      user.username,
-      user.username,
-      'Updated account password'
-    )
-  }
-
-  /**
-   * List users for user-rights management (admin & superadmin only)
-   */
-  async listUsers(): Promise<AppUser[]> {
-    const session = await this.requireRole(['admin', 'superadmin'])
-    const store = getStore()
-
-    return store.users
-      .filter((u) => {
-        // Admin cannot see superadmin accounts per .github/copilot-instructions.md §4
-        if (session.role === 'admin' && u.role === 'superadmin') {
-          return false
-        }
-        return true
+      const { data: statusData } = await supabase.rpc('check_email_status', {
+        p_email: trimmedEmail,
       })
-      .map((u) => ({
-        id: u.id,
-        username: u.username,
-        email: u.email,
-        full_name: u.full_name,
-        role: u.role,
-        status: u.status,
-        approved_by: u.approved_by,
-        approved_at: u.approved_at,
-        created_at: u.created_at,
-        stamp: u.stamp,
-        is_deleted: u.is_deleted,
-      }))
+      if (statusData && statusData.length > 0 && statusData[0].exists_in_auth) {
+        accountExists = true
+      }
+    } catch {
+      // Fallback if RPC encounters any transient issue
+    }
+
+    if (!accountExists) {
+      throw new Error('No registered account found with this email. Please register first.')
+    }
+
+    throw new Error('Invalid email or password.')
   }
 
-  /**
-   * Approve a pending user (S1-DEV-06: Superadmin / Admin)
-   */
-  async approveUser(userId: string, designatedRole?: Role): Promise<void> {
-    const session = await this.requireRole(['admin', 'superadmin'])
-    const store = getStore()
-    const user = store.users.find((u) => u.id === userId)
+  // 2. Load user profile from public.app_user (session is now authenticated, satisfying RLS)
+  let { data: profile, error: profileError } = await supabase
+    .from('app_user')
+    .select('id, role, status, email, firstname, lastname')
+    .eq('id', data.user.id)
+    .maybeSingle()
 
-    if (!user) {
-      throw new Error('User not found')
-    }
-
-    // Only superadmin can designate an admin
-    if (designatedRole === 'admin' && session.role !== 'superadmin') {
-      throw new Error('Only superadmins can designate admins')
-    }
-    if (designatedRole === 'superadmin' && session.role !== 'superadmin') {
-      throw new Error('Only superadmins can designate another superadmin')
-    }
-
-    user.status = 'active'
-    user.approved_by = session.username
-    user.approved_at = new Date().toISOString()
-    if (designatedRole) {
-      user.role = designatedRole
-    }
-
-    this.addAuditLog(
-      'app_user',
-      'EDIT',
-      user.username,
-      session.username,
-      `Approved user ${user.username} (Role: ${user.role}, Status: ACTIVE)`
-    )
-  }
-
-  /**
-   * Change user status or role (S1-DEV-06)
-   */
-  async updateUserStatus(
-    userId: string,
-    status: AccountStatus,
-    role?: Role
-  ): Promise<void> {
-    const session = await this.requireRole(['admin', 'superadmin'])
-    const store = getStore()
-    const user = store.users.find((u) => u.id === userId)
-
-    if (!user) {
-      throw new Error('User not found')
-    }
-
-    // Rule: The last remaining active superadmin can never be removed, demoted or blocked
-    if (user.role === 'superadmin' && (status !== 'active' || (role && role !== 'superadmin'))) {
-      const activeSuperadmins = store.users.filter(
-        (u) => u.role === 'superadmin' && u.status === 'active' && !u.is_deleted
+  // Self-heal / provision profile if missing in public.app_user (e.g. superadmin seeded or direct auth user)
+  if (!profile) {
+    const meta = data.user.user_metadata || {}
+    const isSuper = trimmedEmail.includes('superadmin') || trimmedEmail === 'superadmin@hope.com'
+    const { data: createdProfile } = await supabase
+      .from('app_user')
+      .upsert(
+        {
+          id: data.user.id,
+          email: data.user.email ?? trimmedEmail,
+          firstname: meta.firstname || meta.first_name || (isSuper ? 'System' : 'User'),
+          lastname: meta.lastname || meta.last_name || (isSuper ? 'Superadmin' : 'Member'),
+          role: (isSuper ? 'superadmin' : 'user') as 'user' | 'admin' | 'superadmin',
+          status: (isSuper ? 'active' : 'pending') as 'pending' | 'active' | 'blocked',
+        },
+        { onConflict: 'id' }
       )
-      if (activeSuperadmins.length <= 1) {
-        throw new Error(
-          'Cannot modify the last remaining active superadmin account (Protected Rule)'
-        )
-      }
-    }
+      .select('id, role, status, email, firstname, lastname')
+      .single()
 
-    // Admin cannot modify superadmins
-    if (user.role === 'superadmin' && session.role !== 'superadmin') {
-      throw new Error('Admins cannot modify superadmin accounts')
-    }
-
-    user.status = status
-    if (role) {
-      if ((role === 'admin' || role === 'superadmin') && session.role !== 'superadmin') {
-        throw new Error('Only superadmins can grant admin or superadmin roles')
-      }
-      user.role = role
-    }
-
-    this.addAuditLog(
-      'app_user',
-      'EDIT',
-      user.username,
-      session.username,
-      `Updated user ${user.username}: status=${status}${role ? `, role=${role}` : ''}`
-    )
+    profile = createdProfile
   }
 
-  /**
-   * Assign per-module rights (S1-DEV-07)
-   */
-  async assignUserRights(userId: string, rights: string[]): Promise<void> {
-    const session = await this.requireRole(['admin', 'superadmin'])
-    const store = getStore()
-    const user = store.users.find((u) => u.id === userId)
-
-    if (!user) {
-      throw new Error('User not found')
-    }
-
-    if (user.role === 'superadmin' && session.role !== 'superadmin') {
-      throw new Error('Admins cannot change superadmin rights')
-    }
-
-    const previousRights = store.userRights[userId] || []
-    store.userRights[userId] = rights
-
-    this.addAuditLog(
-      'user_permission',
-      'EDIT',
-      user.username,
-      session.username,
-      `Rights updated for ${user.username}. Old count: ${previousRights.length}, New count: ${rights.length}`
-    )
+  if (!profile) {
+    throw new Error('Failed to load user profile.')
   }
 
-  /**
-   * Get user rights
-   */
-  async getUserRights(userId: string): Promise<string[]> {
-    const store = getStore()
-    const user = store.users.find((u) => u.id === userId)
-    if (!user) return []
-    if (user.role === 'superadmin') {
-      return [...CANONICAL_RIGHTS]
-    }
-    return store.userRights[userId] || []
+  // Blocked accounts are immediately denied and signed out
+  if (profile.status === 'blocked') {
+    await supabase.auth.signOut()
+    throw new Error('Your account has been blocked by an administrator. Please contact system support.')
   }
 
-  /**
-   * Get audit log list (superadmin / admin only)
-   */
-  async getAuditLogs() {
-    await this.requireRole(['admin', 'superadmin'])
-    const store = getStore()
-    return [...store.auditLogs].reverse()
-  }
-
-  // --- Helper Methods ---
-
-  private async saveSessionCookie(session: UserSession) {
-    const cookieStore = await cookies()
-    cookieStore.set(SESSION_COOKIE_NAME, JSON.stringify(session), {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 60 * 60 * 24 * 7,
-    })
-  }
-
-  private deriveModulesFromRights(role: Role, rights: string[]): string[] {
-    if (role === 'superadmin') {
-      return [...MODULE_NAMES]
-    }
-    if (role === 'admin') {
-      return [...MODULE_NAMES]
-    }
-    const modules = new Set<string>()
-    for (const r of rights) {
-      if (r.startsWith('CUST_')) modules.add('customer')
-      if (r.startsWith('PROD_') || r.startsWith('PRICE_')) modules.add('product')
-      if (r.startsWith('JOB_') || r.startsWith('DEPT_') || r.startsWith('EMP_') || r.startsWith('JHIST_'))
-        modules.add('hr')
-      if (r.startsWith('SALE_') || r.startsWith('SDTL_')) modules.add('sales')
-      if (r.startsWith('REP_')) modules.add('reports')
-      if (r.startsWith('PAY_')) modules.add('payment')
-    }
-    return Array.from(modules)
-  }
-
-  private addAuditLog(
-    tableName: string,
-    action: string,
-    recordKey: string,
-    actionBy: string,
-    details: string
-  ) {
-    const store = getStore()
-    const now = new Date()
-    const timeStr = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })}`
-
-    store.auditLogs.push({
-      id: `log-${String(store.auditLogs.length + 1).padStart(4, '0')}`,
-      tableName,
-      action,
-      recordKey,
-      actionBy,
-      actionAt: timeStr,
-      details,
-    })
-  }
-
-  private buildSessionFromSupabaseUser(user: any): UserSession {
-    const role: Role = (user.user_metadata?.role as Role) || 'user'
-    const status: AccountStatus = (user.user_metadata?.status as AccountStatus) || 'active'
-    const rights = role === 'superadmin' ? [...CANONICAL_RIGHTS] : []
-
-    return {
-      id: user.id,
-      username: user.user_metadata?.username || user.email?.split('@')[0] || 'user',
-      email: user.email || '',
-      fullName: user.user_metadata?.full_name || 'Hope Employee',
-      role,
-      status,
-      permissions: rights,
-      modules: this.deriveModulesFromRights(role, rights),
-    }
+  // NOTE [CLARIFIED LOGIC]: If profile.status === 'pending', we DO NOT throw an error!
+  // Instead, the user is authenticated and proceeds to the dashboard in [pending state]!
+  return {
+    user: data.user,
+    profile,
+    isPending: profile.status === 'pending',
   }
 }
 
-export const authService = new AuthService()
+// ============================================================================
+// FLOW 1 & 2 — GOOGLE OAUTH
+// Mode: 'login' | 'register'
+// ============================================================================
+export async function signInWithGoogle(origin: string, mode: 'login' | 'register' = 'login') {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${origin}/auth/callback?flow=${mode}`,
+      queryParams: {
+        access_type: 'offline',
+        prompt: 'consent',
+      },
+    },
+  })
+
+  if (error) throw new Error(error.message)
+  return data.url
+}
+
+export async function exchangeAuthCode(code: string) {
+  const supabase = await createClient()
+  const { error } = await supabase.auth.exchangeCodeForSession(code)
+  if (error) throw new Error(error.message)
+}
+
+// ============================================================================
+// FLOW 1 — REGISTER (Path A: Input Needed Fields)
+// Decision checks:
+//   - Real email: Validated via Zod realEmailSchema in actions
+//   - Account exist? If yes -> error
+//   - Pass confirm correct? If yes -> account made in 'pending' status -> proceed to login
+// ============================================================================
+export async function registerUser(input: RegisterInput, origin: string) {
+  const supabase = await createClient()
+
+  // Decision — Account exist?
+  const { data: existingUser } = await supabase
+    .from('app_user')
+    .select('id, email, status')
+    .eq('email', input.email)
+    .maybeSingle()
+
+  if (existingUser) {
+    throw new Error('An account with this email address already exists. Please sign in instead.')
+  }
+
+  // Create authentication user in Supabase Auth (server-side bcrypt hash)
+  const { data, error } = await supabase.auth.signUp({
+    email: input.email,
+    password: input.password,
+    options: {
+      emailRedirectTo: `${origin}/auth/callback`,
+      data: {
+        first_name: input.firstName,
+        last_name: input.lastName,
+      },
+    },
+  })
+
+  if (error) throw new Error(error.message)
+  return data
+}
+
+// ============================================================================
+// FLOW 3 — RESET (FORGOT PASS)
+// 1. Check if email exists in database
+// 2. Dispatch 6-digit OTP / recovery link
+// ============================================================================
+export async function checkEmailExists(email: string): Promise<boolean> {
+  const supabase = await createClient()
+  try {
+    const { data } = await supabase.rpc('check_email_status', {
+      p_email: email.trim().toLowerCase(),
+    })
+    return Boolean(data && data.length > 0 && data[0].exists_in_auth)
+  } catch {
+    return false
+  }
+}
+
+export async function requestPasswordReset(input: ForgotPasswordInput, origin: string) {
+  const supabase = await createClient()
+
+  // Decision — Exist email?
+  const exists = await checkEmailExists(input.email)
+  if (!exists) {
+    throw new Error('No account found with that email address. Please verify your email or register.')
+  }
+
+  const { error } = await supabase.auth.resetPasswordForEmail(input.email, {
+    redirectTo: `${origin}/auth/reset-password?step=update`,
+  })
+
+  if (error) throw new Error(error.message)
+  return { success: true }
+}
+
+export const sendPasswordResetEmail = requestPasswordReset
+
+// ============================================================================
+// FLOW 3 & 4 — UPDATE / SET PASSWORD
+// Updates password in Supabase Auth
+// ============================================================================
+export async function updatePassword(newPassword: string) {
+  const supabase = await createClient()
+
+  const { error } = await supabase.auth.updateUser({
+    password: newPassword,
+  })
+
+  if (error) throw new Error(error.message)
+  return { success: true }
+}
+
+// ============================================================================
+// FLOW 4 — SET PASS (WHEN LOGGED IN)
+// Requirement: Input past password -> Decision: Correct?
+// Re-authenticates the current user session against their past password
+// ============================================================================
+export async function verifyCurrentPassword(email: string, pastPassword: string): Promise<boolean> {
+  const supabase = await createClient()
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password: pastPassword,
+  })
+
+  return !error
+}
+
+// Revoke user session (Sign out)
+export async function revokeUserSession() {
+  const supabase = await createClient()
+  const { error } = await supabase.auth.signOut()
+  if (error) throw new Error(error.message)
+}
+
+export async function logoutUser() {
+  await revokeUserSession()
+}
+
+// ============================================================================
+// AUTHENTICATED USER CONTEXT (Cached per request)
+// ============================================================================
+export const getCurrentAuthUserContext = cache(async () => {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser()
+
+  if (authError || !user) return null
+
+  const [{ data: profile }, { data: modules }, { data: rights }] = await Promise.all([
+    supabase
+      .from('app_user')
+      .select('id, email, firstname, lastname, role, status, created_at')
+      .eq('id', user.id)
+      .single(),
+    supabase.from('user_module').select('module_code').eq('user_id', user.id),
+    supabase.from('user_right').select('right_code').eq('user_id', user.id),
+  ])
+
+  const actualRole = profile?.role ?? 'user'
+  const cookieStore = await cookies()
+  const previewPreset = cookieStore.get('hope_preview_role')?.value ?? 'ACTUAL'
+
+  // Detect whether account has an email password credential attached
+  const providers = (user.app_metadata?.providers as string[] | undefined) ?? []
+  const hasGoogleOAuth =
+    providers.includes('google') ||
+    Boolean(user.identities?.some((id) => id.provider === 'google'))
+
+  // Check database password status accurately via SECURITY DEFINER RPC
+  let hasPassword = false
+  try {
+    const { data: hasPwRes } = await supabase.rpc('user_has_password', {
+      p_user_id: user.id,
+    })
+    hasPassword = Boolean(hasPwRes)
+  } catch {
+    hasPassword =
+      providers.includes('email') ||
+      Boolean(user.identities?.some((id) => id.provider === 'email'))
+  }
+
+  if (previewPreset !== 'ACTUAL' && ROLE_PRESETS[previewPreset] && profile) {
+    const preset = ROLE_PRESETS[previewPreset]
+    return {
+      user,
+      profile: {
+        ...profile,
+        role: preset.role,
+      },
+      actualRole,
+      previewPreset,
+      modules: modules?.map((m) => m.module_code) ?? [],
+      rights: preset.rights,
+      hasPassword,
+      hasGoogleOAuth,
+    }
+  }
+
+  return {
+    user,
+    profile,
+    actualRole,
+    previewPreset: 'ACTUAL',
+    modules: modules?.map((m) => m.module_code) ?? [],
+    rights: rights?.map((r) => r.right_code) ?? [],
+    hasPassword,
+    hasGoogleOAuth,
+  }
+})
+
+// ============================================================================
+// PERMISSION & ROLE GUARDS
+// Enforces server-side security per Copilot Instructions §5
+// ============================================================================
+export async function requireRight(rightCode: string) {
+  const ctx = await getCurrentAuthUserContext()
+  if (!ctx || !ctx.user) {
+    throw new Error('Authentication required. Please sign in to proceed.')
+  }
+  if (ctx.profile?.status === 'blocked') {
+    throw new Error('Your account is blocked. Access denied.')
+  }
+  // Pending accounts are restricted from subsystem operations until approved by an admin
+  if (ctx.profile?.status === 'pending') {
+    throw new Error('Your account is in a pending approval state. An administrator must activate your account.')
+  }
+  const role = ctx.profile?.role
+  if (role === 'admin' || role === 'superadmin') {
+    return ctx
+  }
+  if (!ctx.rights.includes(rightCode)) {
+    throw new Error(`Permission denied: Missing required permission right "${rightCode}".`)
+  }
+  return ctx
+}
+
+export async function requireRole(allowedRoles: ('user' | 'admin' | 'superadmin')[]) {
+  const ctx = await getCurrentAuthUserContext()
+  if (!ctx || !ctx.user) {
+    throw new Error('Authentication required. Please sign in to proceed.')
+  }
+  if (ctx.profile?.status === 'blocked') {
+    throw new Error('Your account is blocked. Access denied.')
+  }
+  // Pending accounts are restricted from privileged role operations
+  if (ctx.profile?.status === 'pending') {
+    throw new Error('Your account is in a pending approval state. An administrator must activate your account.')
+  }
+  const role = ctx.profile?.role as 'user' | 'admin' | 'superadmin' | undefined
+  if (!role || !allowedRoles.includes(role)) {
+    throw new Error(`Access restricted to [${allowedRoles.join(', ')}]. Current role: ${role ?? 'none'}.`)
+  }
+  return ctx
+}

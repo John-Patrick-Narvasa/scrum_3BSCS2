@@ -1,8 +1,5 @@
-export default function PlaceholderPage() {
-    return (
-        <main style={{ padding: "2rem" }}>
-            <h1>Page Under Development</h1>
-            <p>This page has not been implemented yet.</p>
-        </main>
-    )
+import { redirect } from 'next/navigation'
+
+export default function NewOrderPage() {
+  redirect('/dashboard/sales/orders')
 }
