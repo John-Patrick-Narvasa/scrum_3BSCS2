@@ -1,0 +1,32 @@
+import { getJobs } from '@/lib/services/hr.service'
+import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { hrListQuerySchema } from '@/lib/validations/hr.schema'
+import JobManager from './JobManager'
+
+interface PageProps {
+  searchParams: Promise<{ q?: string; status?: string; limit?: string }>
+}
+
+export default async function JobsPage({ searchParams }: PageProps) {
+  const resolved = await searchParams
+  const query = hrListQuerySchema.parse({
+    ...resolved,
+    limit: resolved.limit ? Number(resolved.limit) : 100,
+  })
+
+  const [result, authContext] = await Promise.all([
+    getJobs(query),
+    getCurrentAuthUserContext(),
+  ])
+
+  return (
+    <JobManager
+      initialJobs={result.jobs}
+      total={result.total}
+      role={authContext?.profile?.role ?? 'user'}
+      rights={authContext?.rights ?? []}
+      initialQuery={query.q ?? ''}
+      initialStatus={query.status}
+    />
+  )
+}
