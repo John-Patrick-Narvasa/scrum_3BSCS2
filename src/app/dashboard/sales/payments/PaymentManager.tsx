@@ -17,9 +17,9 @@ import {
   RotateCcw,
   Check,
   X,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
+  ChevronsUpDown,
+  ChevronUp,
+  ChevronDown,
   CheckCircle2,
   AlertCircle,
   Search,
@@ -273,12 +273,12 @@ export default function PaymentManager({
         <span>{label}</span>
         {isCurrent ? (
           sortAsc ? (
-            <ArrowUp className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
+            <ChevronUp className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
           ) : (
-            <ArrowDown className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
+            <ChevronDown className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
           )
         ) : (
-          <ArrowUpDown className="w-3.5 h-3.5 text-gray-400 opacity-60 group-hover:opacity-100" />
+          <ChevronsUpDown className="w-3.5 h-3.5 opacity-40 group-hover:opacity-100" />
         )}
       </button>
     )

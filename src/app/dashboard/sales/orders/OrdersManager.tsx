@@ -22,9 +22,9 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
+  ChevronsUpDown,
+  ChevronUp,
+  ChevronDown,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -499,9 +499,9 @@ export default function OrdersManager({
                 <div className="flex items-center gap-1">
                   <span>Trans No</span>
                   {sortField === 'transno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -509,9 +509,9 @@ export default function OrdersManager({
                 <div className="flex items-center gap-1">
                   <span>Sales Date</span>
                   {sortField === 'salesdate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -519,9 +519,9 @@ export default function OrdersManager({
                 <div className="flex items-center gap-1">
                   <span>Customer</span>
                   {sortField === 'custno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -530,9 +530,9 @@ export default function OrdersManager({
                 <div className="flex items-center justify-end gap-1">
                   <span>Sale Total</span>
                   {sortField === 'sale_total' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -540,9 +540,9 @@ export default function OrdersManager({
                 <div className="flex items-center gap-1">
                   <span>Status</span>
                   {sortField === 'status' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -979,9 +979,9 @@ export default function OrdersManager({
                         <div className="flex items-center gap-1">
                           <span>SKU</span>
                           {lineSortField === 'prodcode' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                            lineSortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                           )}
                         </div>
                       </th>
@@ -992,9 +992,9 @@ export default function OrdersManager({
                         <div className="flex items-center gap-1">
                           <span>Description</span>
                           {lineSortField === 'description' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                            lineSortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                           )}
                         </div>
                       </th>
@@ -1005,9 +1005,9 @@ export default function OrdersManager({
                         <div className="flex items-center justify-center gap-1">
                           <span>Qty</span>
                           {lineSortField === 'quantity' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                            lineSortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                           )}
                         </div>
                       </th>
@@ -1018,9 +1018,9 @@ export default function OrdersManager({
                         <div className="flex items-center justify-end gap-1">
                           <span>Unit Price</span>
                           {lineSortField === 'unitprice' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                            lineSortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                           )}
                         </div>
                       </th>
@@ -1031,9 +1031,9 @@ export default function OrdersManager({
                         <div className="flex items-center justify-end gap-1">
                           <span>Extended Amount</span>
                           {lineSortField === 'amount' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                            lineSortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                           ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
+                            <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                           )}
                         </div>
                       </th>

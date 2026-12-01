@@ -456,6 +456,210 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
             </div>
           </div>
 
+          {/* Report Visual Aid Summary */}
+          {(Array.isArray(result.data) ? result.data.length > 0 : Boolean(result.data)) && (
+            <div className="p-4 border-b border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface space-y-3">
+              {result.type === 'TOP_CUSTOMERS' && (() => {
+                const rows = result.data.slice(0, 6)
+                const maxVol = Math.max(...rows.map((r: any) => Number(r.totalSalesVolume || 0)), 1)
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                      Visual Summary — Top Customers by Sales Volume
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {rows.map((r: any) => (
+                        <div key={r.custno} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-medium text-charcoal-text dark:text-dark-text truncate pr-2">{r.custname}</span>
+                            <span className="font-mono font-bold text-primary-green dark:text-leaf-green shrink-0">
+                              ₱{Number(r.totalSalesVolume || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-primary-green dark:bg-leaf-green"
+                              style={{ width: `${Math.max(4, Math.round((Number(r.totalSalesVolume || 0) / maxVol) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {result.type === 'PRODUCT_MASTER' && (() => {
+                const unitCounts = new Map<string, number>()
+                for (const p of result.data) {
+                  const u = String(p.unit || 'other').toLowerCase()
+                  unitCounts.set(u, (unitCounts.get(u) ?? 0) + 1)
+                }
+                const entries = Array.from(unitCounts.entries()).sort((a, b) => b[1] - a[1])
+                const total = result.data.length || 1
+                const colors = ['#1F5B34', '#3F7D4E', '#E8B923', '#7A2131', '#6B7280']
+                let acc = 0
+                const stops = entries.map(([, count], i) => {
+                  const start = (acc / total) * 360
+                  acc += count
+                  const end = (acc / total) * 360
+                  return `${colors[i % colors.length]} ${start}deg ${end}deg`
+                })
+                return (
+                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                    <div
+                      className="w-24 h-24 rounded-full shrink-0 flex items-center justify-center"
+                      style={{ background: `conic-gradient(${stops.join(', ')})` }}
+                    >
+                      <div className="w-14 h-14 rounded-full bg-white dark:bg-dark-surface flex flex-col items-center justify-center">
+                        <span className="text-xs font-extrabold text-charcoal-text dark:text-dark-text">{total}</span>
+                        <span className="text-[9px] text-muted-text">SKUs</span>
+                      </div>
+                    </div>
+                    <div className="flex-1 w-full space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                        Product Unit Distribution
+                      </div>
+                      <div className="flex flex-wrap gap-3">
+                        {entries.map(([unit, count], i) => (
+                          <div key={unit} className="flex items-center gap-1.5 text-xs">
+                            <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: colors[i % colors.length] }} />
+                            <span className="font-mono uppercase font-semibold">{unit}:</span>
+                            <span className="font-mono text-muted-text">{count} ({Math.round((count / total) * 100)}%)</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {result.type === 'TOP_PRODUCTS' && (() => {
+                const rows = result.data.slice(0, 6)
+                const maxQty = Math.max(...rows.map((r: any) => Number(r.totalQuantitySold || 0)), 1)
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                      Visual Summary — Top Products by Units Sold
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {rows.map((r: any) => (
+                        <div key={r.prodcode} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-medium text-charcoal-text dark:text-dark-text truncate pr-2">{r.description}</span>
+                            <span className="font-mono font-bold text-charcoal-text dark:text-dark-text shrink-0">
+                              {Number(r.totalQuantitySold || 0).toLocaleString()} {r.unit}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-banana-gold"
+                              style={{ width: `${Math.max(4, Math.round((Number(r.totalQuantitySold || 0) / maxQty) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {(result.type === 'ACTIVE_EMPLOYEES' || result.type === 'ALL_EMPLOYEES') && (() => {
+                const total = result.data.length
+                const separated = result.data.filter((e: any) => Boolean(e.sepdate)).length
+                const active = total - separated
+                const male = result.data.filter((e: any) => e.gender === 'M').length
+                const female = result.data.filter((e: any) => e.gender === 'F').length
+                return (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="p-2.5 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                      <span className="text-[10px] uppercase text-muted-text block">Total Listed</span>
+                      <span className="text-lg font-extrabold text-charcoal-text dark:text-dark-text">{total}</span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-leaf-green/30">
+                      <span className="text-[10px] uppercase text-primary-green dark:text-leaf-green block">Currently Active</span>
+                      <span className="text-lg font-extrabold text-primary-green dark:text-leaf-green">{active}</span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-red-50/70 dark:bg-red-950/30 border border-maroon/30">
+                      <span className="text-[10px] uppercase text-maroon dark:text-red-300 block">Separated</span>
+                      <span className="text-lg font-extrabold text-maroon dark:text-red-300">{separated}</span>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                      <span className="text-[10px] uppercase text-muted-text block">Gender Split (M / F)</span>
+                      <span className="text-lg font-extrabold font-mono text-charcoal-text dark:text-dark-text">{male} / {female}</span>
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {result.type === 'TOP_SALES' && (() => {
+                const rows = result.data.slice(0, 6)
+                const maxAmt = Math.max(...rows.map((r: any) => Number(r.totalAmount || 0)), 1)
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                      Visual Summary — Top Sales Transactions
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {rows.map((r: any) => (
+                        <div key={r.transno} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-mono font-semibold text-charcoal-text dark:text-dark-text truncate pr-2">
+                              {r.transno} — {r.custname}
+                            </span>
+                            <span className="font-mono font-bold text-primary-green dark:text-leaf-green shrink-0">
+                              ₱{Number(r.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-primary-green dark:bg-leaf-green"
+                              style={{ width: `${Math.max(4, Math.round((Number(r.totalAmount || 0) / maxAmt) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {result.type === 'EMPLOYEE_JOB_HISTORY' && (() => {
+                const deptCounts = new Map<string, number>()
+                for (const h of result.data.timeline || []) {
+                  const d = h.department?.deptname || h.deptcode || 'Unassigned'
+                  deptCounts.set(d, (deptCounts.get(d) ?? 0) + 1)
+                }
+                const entries = Array.from(deptCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6)
+                const maxC = Math.max(...entries.map((e) => e[1]), 1)
+                if (entries.length === 0) return null
+                return (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                      Career Movements by Department
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                      {entries.map(([dept, count]) => (
+                        <div key={dept} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-medium text-charcoal-text dark:text-dark-text truncate">{dept}</span>
+                            <span className="font-mono font-bold text-primary-green dark:text-leaf-green">{count}</span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-leaf-green"
+                              style={{ width: `${Math.max(8, Math.round((count / maxC) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
           <div className="overflow-x-auto">
             {result.type === 'TOP_CUSTOMERS' && (
               <table className="w-full text-xs text-left">

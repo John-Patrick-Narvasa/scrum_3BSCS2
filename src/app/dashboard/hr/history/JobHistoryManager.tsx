@@ -32,7 +32,7 @@ interface HistoryRecord {
   salary: number | null
   is_deleted?: boolean
   stamp?: string | null
-  employee?: { empno: string; firstname: string | null; lastname: string | null } | null
+  employee?: { empno: string; firstname: string | null; lastname: string | null; sepdate?: string | null } | null
   job?: { jobcode: string; jobdesc: string | null } | null
   department?: { deptcode: string; deptname: string | null } | null
 }
@@ -102,6 +102,29 @@ export default function JobHistoryManager({
       setSortAsc(true)
     }
   }
+
+  // Compute the latest active job history key per employee (considering sepdate)
+  const latestKeyByEmp = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const map = new Map<string, { key: string; effdate: string; isSeparated: boolean }>()
+    for (const r of initialRecords) {
+      if (r.is_deleted) continue
+      if (r.effdate > todayStr) continue
+      const sepdate = r.employee?.sepdate ?? null
+      const isSeparated = Boolean(sepdate && sepdate <= todayStr)
+      // If separated, ignore any effdate strictly after sepdate if applicable
+      if (isSeparated && sepdate && r.effdate > sepdate) continue
+      const existing = map.get(r.empno)
+      if (!existing || r.effdate > existing.effdate) {
+        map.set(r.empno, {
+          key: `${r.empno}-${r.jobcode}-${r.effdate}`,
+          effdate: r.effdate,
+          isSeparated,
+        })
+      }
+    }
+    return map
+  }, [initialRecords])
 
   const sortedRecords = useMemo(() => {
     return [...initialRecords].sort((a, b) => {
@@ -489,7 +512,35 @@ export default function JobHistoryManager({
                     </td>
 
                     <td className="p-3 font-mono text-muted-text dark:text-dark-muted">
-                      {r.effdate}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span>{r.effdate}</span>
+                        {(() => {
+                          const latestInfo = latestKeyByEmp.get(r.empno)
+                          const todayStr = new Date().toISOString().slice(0, 10)
+                          if (!r.is_deleted && r.effdate > todayStr) {
+                            return (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
+                                Upcoming
+                              </span>
+                            )
+                          }
+                          if (latestInfo && latestInfo.key === rowKey) {
+                            return latestInfo.isSeparated ? (
+                              <span
+                                title={`Employee separated on ${r.employee?.sepdate}`}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-red-100 dark:bg-red-950/40 text-maroon dark:text-red-300"
+                              >
+                                Latest (Separated)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-emerald-100 dark:bg-emerald-950/40 text-primary-green dark:text-leaf-green">
+                                Current
+                              </span>
+                            )
+                          }
+                          return null
+                        })()}
+                      </div>
                     </td>
 
                     <td className="p-3 text-right font-mono font-semibold text-charcoal-text dark:text-dark-text">

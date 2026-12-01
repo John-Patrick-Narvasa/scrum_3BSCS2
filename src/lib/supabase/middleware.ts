@@ -28,8 +28,14 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const isAuthPage = request.nextUrl.pathname.startsWith('/auth')
-  const isDashboardPage = request.nextUrl.pathname.startsWith('/dashboard')
+  const pathname = request.nextUrl.pathname
+  const isAuthPage =
+    pathname.startsWith('/auth') &&
+    !pathname.startsWith('/auth/reset-password') &&
+    !pathname.startsWith('/auth/set-password') &&
+    !pathname.startsWith('/auth/callback') &&
+    !pathname.startsWith('/auth/google-register-callback')
+  const isDashboardPage = pathname.startsWith('/dashboard')
 
   if (!user && isDashboardPage) {
     const url = request.nextUrl.clone()

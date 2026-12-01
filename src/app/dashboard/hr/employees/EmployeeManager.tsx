@@ -17,9 +17,9 @@ import {
   Trash2,
   RotateCcw,
   Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
+  ChevronsUpDown,
+  ChevronUp,
+  ChevronDown,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -399,9 +399,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Emp No</span>
                   {sortField === 'empno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -409,9 +409,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Full Name</span>
                   {sortField === 'name' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -419,9 +419,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Gender</span>
                   {sortField === 'gender' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -429,9 +429,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Birth Date</span>
                   {sortField === 'birthdate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -439,9 +439,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Hire Date</span>
                   {sortField === 'hiredate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -450,9 +450,9 @@ export default function EmployeeManager({
                 <div className="flex items-center gap-1">
                   <span>Status</span>
                   {sortField === 'status' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>

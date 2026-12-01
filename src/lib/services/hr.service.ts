@@ -363,7 +363,7 @@ export async function getEmployeeJobHistory(rawQuery?: Partial<JobHistoryQueryIn
     .select(
       `
       *,
-      employee:empno (empno, firstname, lastname),
+      employee:empno (empno, firstname, lastname, sepdate),
       job:jobcode (jobcode, jobdesc),
       department:deptcode (deptcode, deptname)
     `,

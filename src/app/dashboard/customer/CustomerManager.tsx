@@ -18,9 +18,9 @@ import {
   RotateCcw,
   Pencil,
   Trash2,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
+  ChevronsUpDown,
+  ChevronUp,
+  ChevronDown,
   AlertTriangle,
   CheckCircle2,
   AlertCircle,
@@ -329,9 +329,9 @@ export default function CustomerManager({
                 <div className="flex items-center gap-1">
                   <span>Cust No</span>
                   {sortField === 'custno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -339,9 +339,9 @@ export default function CustomerManager({
                 <div className="flex items-center gap-1">
                   <span>Customer Name</span>
                   {sortField === 'custname' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -349,9 +349,9 @@ export default function CustomerManager({
                 <div className="flex items-center gap-1">
                   <span>Address</span>
                   {sortField === 'address' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -359,9 +359,9 @@ export default function CustomerManager({
                 <div className="flex items-center gap-1">
                   <span>Terms</span>
                   {sortField === 'payterm' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -372,9 +372,9 @@ export default function CustomerManager({
                     <div className="flex items-center gap-1">
                       <span>Status</span>
                       {sortField === 'status' ? (
-                        sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                        sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                       ) : (
-                        <ArrowUpDown className="w-3 h-3 opacity-40" />
+                        <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                       )}
                     </div>
                   </th>

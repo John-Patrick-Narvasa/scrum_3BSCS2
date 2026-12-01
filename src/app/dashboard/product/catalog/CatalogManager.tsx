@@ -18,9 +18,9 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
+  ChevronsUpDown,
+  ChevronUp,
+  ChevronDown,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -395,9 +395,9 @@ export default function CatalogManager({
                 <div className="flex items-center gap-1">
                   <span>Product Code</span>
                   {sortField === 'prodcode' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -405,9 +405,9 @@ export default function CatalogManager({
                 <div className="flex items-center gap-1">
                   <span>Description</span>
                   {sortField === 'description' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -415,9 +415,9 @@ export default function CatalogManager({
                 <div className="flex items-center gap-1">
                   <span>Unit</span>
                   {sortField === 'unit' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -425,9 +425,9 @@ export default function CatalogManager({
                 <div className="flex items-center gap-1">
                   <span>Current Price</span>
                   {sortField === 'currentPrice' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                   ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                   )}
                 </div>
               </th>
@@ -438,9 +438,9 @@ export default function CatalogManager({
                     <div className="flex items-center gap-1">
                       <span>Status</span>
                       {sortField === 'status' ? (
-                        sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                        sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
                       ) : (
-                        <ArrowUpDown className="w-3 h-3 opacity-40" />
+                        <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
                       )}
                     </div>
                   </th>

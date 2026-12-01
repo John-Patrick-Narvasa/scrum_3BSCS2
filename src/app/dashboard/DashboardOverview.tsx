@@ -11,6 +11,10 @@ import {
   Calendar,
   Layers,
   ChevronDown,
+  Briefcase,
+  Building2,
+  PieChart as PieChartIcon,
+  Award,
 } from 'lucide-react'
 
 interface MonthlyPoint {
@@ -36,15 +40,24 @@ interface Props {
   rights?: string[]
   canViewCust?: boolean
   canViewProd?: boolean
+  canViewHr?: boolean
   canViewOrders?: boolean
   canViewFinance?: boolean
   customersCount: number
   productsCount: number
   openOrdersCount: number
   totalRevenue: number
+  employeesCount?: number
+  departmentsCount?: number
+  jobsCount?: number
   monthlyData: MonthlyPoint[]
   yearlyData: YearlyPoint[]
   rawSales?: RawSale[]
+  productDistribution?: Array<{ unit: string; count: number }>
+  topCustomers?: Array<{ custno: string; custname: string; orders: number; total: number }>
+  topProducts?: Array<{ prodcode: string; description: string; unit: string; qty: number; orders: number }>
+  deptDistribution?: Array<{ code: string; name: string; count: number }>
+  jobDistribution?: Array<{ code: string; name: string; count: number }>
 }
 
 const MONTH_NAMES = [
@@ -83,15 +96,24 @@ export default function DashboardOverview({
   rights = [],
   canViewCust = true,
   canViewProd = true,
+  canViewHr = false,
   canViewOrders = true,
   canViewFinance = true,
   customersCount,
   productsCount,
   openOrdersCount,
   totalRevenue,
+  employeesCount = 0,
+  departmentsCount = 0,
+  jobsCount = 0,
   monthlyData,
   yearlyData,
   rawSales = [],
+  productDistribution = [],
+  topCustomers = [],
+  topProducts = [],
+  deptDistribution = [],
+  jobDistribution = [],
 }: Props) {
   // Extract all available years from raw sales or yearly data
   const availableYears = useMemo(() => {
@@ -708,6 +730,298 @@ export default function DashboardOverview({
           )}
         </div>
       </div>
+      )}
+
+      {/* 4. Role-Specific Subsystem Analytics Grid */}
+      {(canViewProd || canViewCust || canViewFinance || canViewHr) && (
+        <div className="space-y-4">
+          {canViewHr && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-semibold text-muted-text dark:text-dark-muted uppercase tracking-wider block">
+                    Active Employees
+                  </span>
+                  <div className="text-2xl font-extrabold text-charcoal-text dark:text-dark-text">
+                    {employeesCount}
+                  </div>
+                  <Link href="/dashboard/hr/employees" className="text-[11px] font-medium text-primary-green dark:text-leaf-green hover:underline inline-flex items-center gap-1">
+                    <span>Manage Employees</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-primary-green dark:text-leaf-green flex items-center justify-center">
+                  <Users className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-semibold text-muted-text dark:text-dark-muted uppercase tracking-wider block">
+                    Departments
+                  </span>
+                  <div className="text-2xl font-extrabold text-charcoal-text dark:text-dark-text">
+                    {departmentsCount}
+                  </div>
+                  <Link href="/dashboard/hr/departments" className="text-[11px] font-medium text-primary-green dark:text-leaf-green hover:underline inline-flex items-center gap-1">
+                    <span>View Departments</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-primary-green dark:text-leaf-green flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+              </div>
+              <div className="p-4 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card flex items-center justify-between">
+                <div>
+                  <span className="text-[11px] font-semibold text-muted-text dark:text-dark-muted uppercase tracking-wider block">
+                    Job Classifications
+                  </span>
+                  <div className="text-2xl font-extrabold text-charcoal-text dark:text-dark-text">
+                    {jobsCount}
+                  </div>
+                  <Link href="/dashboard/hr/jobs" className="text-[11px] font-medium text-primary-green dark:text-leaf-green hover:underline inline-flex items-center gap-1">
+                    <span>View Jobs</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </Link>
+                </div>
+                <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-banana-gold flex items-center justify-center">
+                  <Briefcase className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Product Distribution (Pie Chart) */}
+            {canViewProd && (
+              <div className="p-5 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card space-y-4">
+                <div className="flex items-center justify-between border-b border-gray-100 dark:border-dark-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <PieChartIcon className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+                    <h3 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                      Product Distribution by Unit
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-mono text-muted-text dark:text-dark-muted">
+                    {productsCount} total
+                  </span>
+                </div>
+                {productDistribution.length === 0 ? (
+                  <p className="text-xs text-muted-text py-6 text-center">No product data available.</p>
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                    {(() => {
+                      const colors = ['#1F5B34', '#3F7D4E', '#E8B923', '#7A2131', '#6B7280']
+                      const total = productDistribution.reduce((s, d) => s + d.count, 0) || 1
+                      let acc = 0
+                      const stops = productDistribution.map((d, i) => {
+                        const start = (acc / total) * 360
+                        acc += d.count
+                        const end = (acc / total) * 360
+                        return `${colors[i % colors.length]} ${start}deg ${end}deg`
+                      })
+                      return (
+                        <>
+                          <div
+                            className="w-36 h-36 rounded-full shrink-0 relative flex items-center justify-center shadow-inner"
+                            style={{ background: `conic-gradient(${stops.join(', ')})` }}
+                            aria-label="Product distribution pie chart"
+                          >
+                            <div className="w-20 h-20 rounded-full bg-white dark:bg-dark-surface flex flex-col items-center justify-center shadow-sm">
+                              <span className="text-base font-extrabold text-charcoal-text dark:text-dark-text">{total}</span>
+                              <span className="text-[10px] text-muted-text">Items</span>
+                            </div>
+                          </div>
+                          <div className="flex-1 w-full space-y-2">
+                            {productDistribution.map((d, i) => {
+                              const pct = Math.round((d.count / total) * 100)
+                              return (
+                                <div key={d.unit} className="flex items-center justify-between text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className="w-3 h-3 rounded-sm shrink-0"
+                                      style={{ backgroundColor: colors[i % colors.length] }}
+                                    />
+                                    <span className="font-mono uppercase font-semibold text-charcoal-text dark:text-dark-text">
+                                      {d.unit}
+                                    </span>
+                                  </div>
+                                  <span className="font-mono text-muted-text dark:text-dark-muted">
+                                    {d.count} ({pct}%)
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </>
+                      )
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Top Customers */}
+            {(canViewCust || canViewFinance) && (
+              <div className="p-5 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card space-y-4">
+                <div className="flex items-center justify-between border-b border-gray-100 dark:border-dark-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-4 h-4 text-banana-gold" />
+                    <h3 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                      Top Customers by Sales Volume
+                    </h3>
+                  </div>
+                  <Link href="/dashboard/customer" className="text-[11px] font-semibold text-primary-green dark:text-leaf-green hover:underline">
+                    View All
+                  </Link>
+                </div>
+                {topCustomers.length === 0 ? (
+                  <p className="text-xs text-muted-text py-6 text-center">No customer sales recorded yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {(() => {
+                      const maxTotal = Math.max(...topCustomers.map((c) => c.total), 1)
+                      return topCustomers.map((c) => (
+                        <div key={c.custno} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-charcoal-text dark:text-dark-text truncate pr-2">
+                              {c.custname} <span className="font-mono text-[10px] text-muted-text">({c.orders} orders)</span>
+                            </span>
+                            <span className="font-mono font-bold text-primary-green dark:text-leaf-green shrink-0">
+                              ₱{c.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-primary-green dark:bg-leaf-green transition-all"
+                              style={{ width: `${Math.max(4, Math.round((c.total / maxTotal) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Top Products Sales */}
+            {(canViewProd || canViewFinance) && (
+              <div className="p-5 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card space-y-4">
+                <div className="flex items-center justify-between border-b border-gray-100 dark:border-dark-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <Package className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+                    <h3 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                      Top Products by Units Sold
+                    </h3>
+                  </div>
+                  <Link href="/dashboard/product/catalog" className="text-[11px] font-semibold text-primary-green dark:text-leaf-green hover:underline">
+                    Catalog
+                  </Link>
+                </div>
+                {topProducts.length === 0 ? (
+                  <p className="text-xs text-muted-text py-6 text-center">No product sales recorded yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {(() => {
+                      const maxQty = Math.max(...topProducts.map((p) => p.qty), 1)
+                      return topProducts.map((p) => (
+                        <div key={p.prodcode} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-charcoal-text dark:text-dark-text truncate pr-2">
+                              {p.description} <span className="font-mono text-[10px] text-muted-text">({p.prodcode})</span>
+                            </span>
+                            <span className="font-mono font-bold text-charcoal-text dark:text-dark-text shrink-0">
+                              {p.qty.toLocaleString()} {p.unit}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-banana-gold transition-all"
+                              style={{ width: `${Math.max(4, Math.round((p.qty / maxQty) * 100))}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* HR: Employees by Department & Job */}
+            {canViewHr && (
+              <div className="p-5 rounded-xl border border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface shadow-card space-y-4">
+                <div className="flex items-center justify-between border-b border-gray-100 dark:border-dark-border pb-3">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+                    <h3 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                      Workforce Distribution (Departments &amp; Jobs)
+                    </h3>
+                  </div>
+                  <Link href="/dashboard/hr/history" className="text-[11px] font-semibold text-primary-green dark:text-leaf-green hover:underline">
+                    Job History
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-semibold uppercase text-muted-text dark:text-dark-muted">
+                      By Department
+                    </div>
+                    {deptDistribution.length === 0 ? (
+                      <p className="text-xs text-muted-text">No department assignments.</p>
+                    ) : (
+                      deptDistribution.map((d) => {
+                        const maxC = Math.max(...deptDistribution.map((x) => x.count), 1)
+                        return (
+                          <div key={d.code} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="truncate font-medium text-charcoal-text dark:text-dark-text">{d.name}</span>
+                              <span className="font-mono font-bold text-primary-green dark:text-leaf-green">{d.count}</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-leaf-green"
+                                style={{ width: `${Math.max(8, Math.round((d.count / maxC) * 100))}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="text-[11px] font-semibold uppercase text-muted-text dark:text-dark-muted">
+                      By Job Title
+                    </div>
+                    {jobDistribution.length === 0 ? (
+                      <p className="text-xs text-muted-text">No job assignments.</p>
+                    ) : (
+                      jobDistribution.map((j) => {
+                        const maxC = Math.max(...jobDistribution.map((x) => x.count), 1)
+                        return (
+                          <div key={j.code} className="space-y-1">
+                            <div className="flex justify-between text-xs">
+                              <span className="truncate font-medium text-charcoal-text dark:text-dark-text">{j.name}</span>
+                              <span className="font-mono font-bold text-charcoal-text dark:text-dark-text">{j.count}</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-banana-gold"
+                                style={{ width: `${Math.max(8, Math.round((j.count / maxC) * 100))}%` }}
+                              />
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   )
