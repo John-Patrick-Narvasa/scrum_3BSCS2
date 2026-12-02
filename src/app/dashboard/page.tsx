@@ -106,7 +106,14 @@ export default async function DashboardPage() {
     customersCount = custRes?.count ?? 0
     productsCount = prodRes?.count ?? 0
     openOrdersCount = openRes?.count ?? 0
-    employeesCount = empRes?.count ?? 0
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const activeEmpSet = new Set<string>()
+    for (const e of (empRes?.data ?? []) as Array<{ empno: string; sepdate: string | null }>) {
+      if (!e.sepdate || e.sepdate > todayStr) {
+        activeEmpSet.add(e.empno)
+      }
+    }
+    employeesCount = canViewHr ? activeEmpSet.size : 0
     departmentsCount = deptRes?.count ?? 0
     jobsCount = jobRes?.count ?? 0
 
@@ -185,6 +192,7 @@ export default async function DashboardPage() {
       const latestByEmp = new Map<string, { deptcode: string; jobcode: string }>()
       for (const h of jhistRes.data as Array<{ empno: string; deptcode: string; jobcode: string; effdate: string }>) {
         if (h.effdate > todayStr) continue
+        if (!activeEmpSet.has(h.empno)) continue
         if (!latestByEmp.has(h.empno)) {
           latestByEmp.set(h.empno, { deptcode: h.deptcode, jobcode: h.jobcode })
         }

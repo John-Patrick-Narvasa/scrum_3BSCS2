@@ -229,6 +229,14 @@ html[data-density='comfortable'] table th {
 
 /* Print Styles for Operational Reports */
 @media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
   nav,
   aside,
   header,
@@ -238,20 +246,29 @@ html[data-density='comfortable'] table th {
     display: none !important;
   }
 
-    body {
-    background: #ffffff !important;
-    color: #000000 !important;
-  }
-
   table {
     width: 100% !important;
     border-collapse: collapse !important;
     font-size: 11px !important;
   }
 
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
   th,
   td {
     border: 1px solid #d1d5db !important;
     padding: 6px 8px !important;
+  }
+
+  .print-color-exact {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
