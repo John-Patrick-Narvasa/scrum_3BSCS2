@@ -517,7 +517,9 @@ export default function JobHistoryManager({
                         {(() => {
                           const latestInfo = latestKeyByEmp.get(r.empno)
                           const todayStr = new Date().toISOString().slice(0, 10)
-                          if (!r.is_deleted && r.effdate > todayStr) {
+                          const sepdate = r.employee?.sepdate ?? null
+                          const isSeparated = Boolean(sepdate && sepdate <= todayStr)
+                          if (!r.is_deleted && r.effdate > todayStr && !(isSeparated && sepdate && r.effdate > sepdate)) {
                             return (
                               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300">
                                 Upcoming

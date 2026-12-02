@@ -63,7 +63,7 @@ export default function DashboardShell({
     : true
 
   return (
-    <div className="h-screen overflow-hidden bg-[#FAF7F0] dark:bg-dark-bg text-[#1C2A1E] dark:text-dark-text flex flex-col transition-colors">
+    <div className="h-screen overflow-hidden print:h-auto print:overflow-visible bg-[#FAF7F0] dark:bg-dark-bg text-[#1C2A1E] dark:text-dark-text flex flex-col transition-colors">
       <Navbar
         userEmail={userEmail}
         fullName={fullName}
@@ -73,7 +73,7 @@ export default function DashboardShell({
         onToggleMobileMenu={() => setMobileOpen((prev) => !prev)}
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden print:overflow-visible">
         <Sidebar
           effectiveRole={effectiveRole}
           rights={rights}
@@ -82,7 +82,7 @@ export default function DashboardShell({
           onCloseMobile={() => setMobileOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 p-2 sm:p-4 overflow-y-auto overscroll-contain">
+        <main className="flex-1 min-w-0 p-2 sm:p-4 overflow-y-auto overscroll-contain print:overflow-visible print:p-0">
           {/* FLOW 2: Pending state banner for newly registered / unapproved accounts */}
           {accountStatus === 'pending' && (
             <div className="mb-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-sm">

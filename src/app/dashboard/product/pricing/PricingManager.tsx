@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -10,7 +10,7 @@ import {
   restorePriceAction,
   getPriceAsOfDateAction,
 } from '@/lib/actions/prod.actions'
-import { Tag, Plus, Search, Calendar, DollarSign, ArrowLeft } from 'lucide-react'
+import { Tag, Plus, Search, Calendar, DollarSign, ArrowLeft, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 
 interface Props {
   initialPrices: any[]
@@ -57,6 +57,45 @@ export default function PricingManager({
     asOfDate: new Date().toISOString().split('T')[0],
   })
   const [lookupResult, setLookupResult] = useState<string | null>(null)
+
+  type SortField = 'product' | 'effdate' | 'unitprice' | 'status' | 'stamp'
+  const [sortField, setSortField] = useState<SortField>('effdate')
+  const [sortAsc, setSortAsc] = useState(false)
+
+  function handleSort(field: SortField) {
+    if (sortField === field) {
+      setSortAsc((prev) => !prev)
+    } else {
+      setSortField(field)
+      setSortAsc(field !== 'effdate')
+    }
+  }
+
+  const sortedPrices = useMemo(() => {
+    return [...initialPrices].sort((a, b) => {
+      let valA: string | number = ''
+      let valB: string | number = ''
+      if (sortField === 'product') {
+        valA = `${a.prodcode || ''} ${a.product?.description || ''}`.toLowerCase()
+        valB = `${b.prodcode || ''} ${b.product?.description || ''}`.toLowerCase()
+      } else if (sortField === 'effdate') {
+        valA = a.effdate || ''
+        valB = b.effdate || ''
+      } else if (sortField === 'unitprice') {
+        valA = Number(a.unitprice ?? 0)
+        valB = Number(b.unitprice ?? 0)
+      } else if (sortField === 'status') {
+        valA = a.is_deleted ? 'inactive' : a.isCurrentActive ? 'current' : 'active'
+        valB = b.is_deleted ? 'inactive' : b.isCurrentActive ? 'current' : 'active'
+      } else if (sortField === 'stamp') {
+        valA = a.stamp || ''
+        valB = b.stamp || ''
+      }
+      if (valA < valB) return sortAsc ? -1 : 1
+      if (valA > valB) return sortAsc ? 1 : -1
+      return 0
+    })
+  }, [initialPrices, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -328,16 +367,78 @@ export default function PricingManager({
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold">
             <tr>
-              <th className="p-3">Product</th>
-              <th className="p-3">Effective Date</th>
-              <th className="p-3">Unit Price</th>
-              <th className="p-3">Rate Status</th>
-              {canSeeStamp && <th className="p-3">Audit Stamp</th>}
+              <th
+                onClick={() => handleSort('product')}
+                className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Product</span>
+                  {sortField === 'product' ? (
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                  ) : (
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th
+                onClick={() => handleSort('effdate')}
+                className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Effective Date</span>
+                  {sortField === 'effdate' ? (
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                  ) : (
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th
+                onClick={() => handleSort('unitprice')}
+                className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Unit Price</span>
+                  {sortField === 'unitprice' ? (
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                  ) : (
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th
+                onClick={() => handleSort('status')}
+                className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Rate Status</span>
+                  {sortField === 'status' ? (
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                  ) : (
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                  )}
+                </div>
+              </th>
+              {canSeeStamp && (
+                <th
+                  onClick={() => handleSort('stamp')}
+                  className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span>Audit Stamp</span>
+                    {sortField === 'stamp' ? (
+                      sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                    ) : (
+                      <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                    )}
+                  </div>
+                </th>
+              )}
               <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
-            {initialPrices.length === 0 ? (
+            {sortedPrices.length === 0 ? (
               <tr>
                 <td
                   colSpan={canSeeStamp ? 6 : 5}
@@ -347,7 +448,7 @@ export default function PricingManager({
                 </td>
               </tr>
             ) : (
-              initialPrices.map((row) => {
+              sortedPrices.map((row) => {
                 const compositeKey = `${row.prodcode}-${row.effdate}`
                 const isEditing = editingKey === compositeKey
 

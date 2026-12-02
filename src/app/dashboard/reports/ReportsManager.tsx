@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react'
 import { runReportAction } from '@/lib/actions/reports.actions'
 import { ReportType } from '@/lib/validations/reports.schema'
+import LogoSeal from '@/components/LogoSeal'
 import {
   FileText,
   Printer,
@@ -15,6 +16,7 @@ import {
   Users,
   ShoppingCart,
   DollarSign,
+  BarChart3,
 } from 'lucide-react'
 
 interface Props {
@@ -141,9 +143,11 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ type: ReportType; data: any } | null>(null)
+  const [includeCharts, setIncludeCharts] = useState(true)
+  const [result, setResult] = useState<{ type: ReportType; data: any; generatedAt: string } | null>(null)
 
   const currentMeta = REPORT_DEFINITIONS.find((r) => r.id === selectedReport)!
+  const resultMeta = result ? REPORT_DEFINITIONS.find((r) => r.id === result.type) ?? null : null
 
   // Filtered definitions for current department tab
   const displayedReports = useMemo(() => {
@@ -170,7 +174,11 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
     setLoading(false)
     if (res.success && res.reportType) {
-      setResult({ type: res.reportType, data: res.data })
+      setResult({
+        type: res.reportType,
+        data: res.data,
+        generatedAt: new Date().toLocaleDateString(),
+      })
     } else {
       setResult(null)
       setError(res.error || JSON.stringify(res.errors))
@@ -418,13 +426,26 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="px-5 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover disabled:opacity-50 transition shadow-sm"
-        >
-          {loading ? 'Running Query...' : 'Generate Report'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-gray-200 dark:border-dark-border bg-[#FAF7F0] dark:bg-dark-bg text-xs font-medium text-charcoal-text dark:text-dark-text cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeCharts}
+              onChange={(e) => setIncludeCharts(e.target.checked)}
+              className="rounded border-gray-300 text-primary-green focus:ring-primary-green"
+            />
+            <BarChart3 className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
+            <span>Include Visual Charts &amp; Graphs</span>
+          </label>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-5 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover disabled:opacity-50 transition shadow-sm"
+          >
+            {loading ? 'Running Query...' : 'Generate Report'}
+          </button>
+        </div>
       </form>
 
       {/* Error Alert */}
@@ -440,25 +461,28 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
       {/* Report Output Renderer & Printable Document */}
       {result && (
-        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
           {/* Printable Official Header */}
-          <div className="p-4 bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border flex items-center justify-between">
-            <div>
-              <div className="text-xs uppercase font-bold tracking-wider text-primary-green dark:text-leaf-green">
-                Hope, Inc. / BAI Archives — Official Operational Report
+          <div className="p-4 bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border flex items-center justify-between gap-4 print-color-exact">
+            <div className="flex items-center gap-3">
+              <LogoSeal size="md" className="print-color-exact" />
+              <div>
+                <div className="text-xs uppercase font-bold tracking-wider text-primary-green dark:text-leaf-green">
+                  Hope, Inc. / BAI Archives — Official Operational Report
+                </div>
+                <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text mt-0.5">
+                  {resultMeta?.label || result.type}
+                </h2>
               </div>
-              <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text mt-0.5">
-                {currentMeta.label}
-              </h2>
             </div>
-            <div className="text-right text-[11px] font-mono text-muted-text dark:text-dark-muted">
-              Generated: {new Date().toLocaleDateString()}
+            <div className="text-right text-[11px] font-mono text-muted-text dark:text-dark-muted shrink-0">
+              Generated: {result.generatedAt}
             </div>
           </div>
 
-          {/* Report Visual Aid Summary */}
-          {(Array.isArray(result.data) ? result.data.length > 0 : Boolean(result.data)) && (
-            <div className="p-4 border-b border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface space-y-3">
+          {/* Report Visual Aid Summary (Optional) */}
+          {includeCharts && (Array.isArray(result.data) ? result.data.length > 0 : Boolean(result.data)) && (
+            <div className="p-4 border-b border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface space-y-3 print-color-exact">
               {result.type === 'TOP_CUSTOMERS' && (() => {
                 const rows = result.data.slice(0, 6)
                 const maxVol = Math.max(...rows.map((r: any) => Number(r.totalSalesVolume || 0)), 1)
@@ -594,7 +618,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
               {result.type === 'TOP_SALES' && (() => {
                 const rows = result.data.slice(0, 6)
-                const maxAmt = Math.max(...rows.map((r: any) => Number(r.totalAmount || 0)), 1)
+                const maxAmt = Math.max(...rows.map((r: any) => Number(r.saleTotal || 0)), 1)
                 return (
                   <div className="space-y-2">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
@@ -608,13 +632,13 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                               {r.transno} — {r.custname}
                             </span>
                             <span className="font-mono font-bold text-primary-green dark:text-leaf-green shrink-0">
-                              ₱{Number(r.totalAmount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              ₱{Number(r.saleTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </span>
                           </div>
                           <div className="w-full h-2 rounded-full bg-gray-100 dark:bg-dark-bg overflow-hidden">
                             <div
                               className="h-full rounded-full bg-primary-green dark:bg-leaf-green"
-                              style={{ width: `${Math.max(4, Math.round((Number(r.totalAmount || 0) / maxAmt) * 100))}%` }}
+                              style={{ width: `${Math.max(4, Math.round((Number(r.saleTotal || 0) / maxAmt) * 100))}%` }}
                             />
                           </div>
                         </div>
@@ -626,8 +650,8 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
               {result.type === 'EMPLOYEE_JOB_HISTORY' && (() => {
                 const deptCounts = new Map<string, number>()
-                for (const h of result.data.timeline || []) {
-                  const d = h.department?.deptname || h.deptcode || 'Unassigned'
+                for (const h of result.data.history || result.data.timeline || []) {
+                  const d = h.deptname || h.department?.deptname || h.deptcode || 'Unassigned'
                   deptCounts.set(d, (deptCounts.get(d) ?? 0) + 1)
                 }
                 const entries = Array.from(deptCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 6)
@@ -660,7 +684,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
             </div>
           )}
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto print:overflow-visible">
             {result.type === 'TOP_CUSTOMERS' && (
               <table className="w-full text-xs text-left">
                 <thead className="bg-gray-50 dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text font-semibold">
