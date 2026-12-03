@@ -2,7 +2,7 @@
  * BROWSER TAB SEAL (FAVICON):
  * Modify this file (`src/app/icon.tsx`) to change the icon/seal shown in the browser tab.
  * To change the overall UI seal logo used across the Navbar, Homepage, and Auth pages
- * (Login, Register, Reset Password), modify `src/components/LogoSeal.tsx`.
+ * (Login, Register, Reset Password), modify `src/components/LogoSeal.tsx`
  */
 import { ImageResponse } from 'next/og'
 
