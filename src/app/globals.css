@@ -3,21 +3,272 @@
 @tailwind utilities;
 
 :root {
-  --primary-green: #1F5B34;
-  --leaf-green:    #3F7D4E;
-  --banana-gold:   #E8B923;
-  --maroon:        #7A2131;
-  --white:         #FFFFFF;
-  --cream-bg:      #FAF7F0;
-  --charcoal-text: #1C2A1E;
-  --muted-text:    #6B7280;
+  /* UI system — "Leafy Green / Banana Tree" (Hope, Inc. ERP) */
+  --primary-green: #1F5B34;  /* primary buttons, active sidebar item, headers */
+  --leaf-green:    #3F7D4E;  /* hover, secondary buttons, links */
+  --banana-gold:   #E8B923;  /* accent: badges, highlights, active tab underline, CTA */
+  --maroon:        #7A2131;  /* alerts, destructive actions, error states */
+  --white:         #FFFFFF;  /* cards, panels */
+  --cream-bg:      #FAF7F0;  /* app background */
+  --charcoal-text: #1C2A1E;  /* primary text */
+  --muted-text:    #6B7280;  /* secondary/meta text */
+
+  --app-bg: #FAF7F0;
+  --card-bg: #FFFFFF;
+  --border-color: #E2E8F0;
+  --text-main: #1C2A1E;
+  --text-muted: #6B7280;
+}
+
+.dark {
+  --app-bg: #0D1710;
+  --card-bg: #152319;
+  --border-color: #243A2A;
+  --text-main: #E8EFE9;
+  --text-muted: #8B9E90;
+}
+
+/* Unified Sleek Custom Scrollbar for all screens, tables, and modal scroll areas */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #1F5B34;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #243A2A;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #3F7D4E;
+}
+
+/* Firefox scrollbar styling */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+.dark * {
+  scrollbar-color: #243A2A transparent;
 }
 
 body {
-  background-color: var(--cream-bg);
-  color: var(--charcoal-text);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  margin: 0;
-  padding: 0;
+  background-color: var(--app-bg);
+  color: var(--text-main);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
   min-height: 100vh;
+}
+
+/* HCI Universal Accessibility: Visible focus rings */
+*:focus-visible {
+  outline: 2px solid #E8B923;
+  outline-offset: 2px;
+}
+
+/* Standard Status Badge Classes (Remapped according to §7) */
+.badge-active {
+  background-color: #E2EFE5;
+  color: #1F5B34;
+  border: 1px solid #C2DDC7;
+}
+
+.badge-pending {
+  background-color: #FEF7D6;
+  color: #8C6A05;
+  border: 1px solid #F6E08A;
+}
+
+.badge-blocked, .badge-inactive {
+  background-color: #FCE8EB;
+  color: #7A2131;
+  border: 1px solid #F5B8C2;
+}
+
+.dark .badge-active {
+  background-color: rgba(63, 125, 78, 0.25);
+  color: #8FD8A0;
+  border-color: rgba(63, 125, 78, 0.5);
+}
+
+.dark .badge-pending {
+  background-color: rgba(232, 185, 35, 0.2);
+  color: #F8D35C;
+  border-color: rgba(232, 185, 35, 0.4);
+}
+
+.dark .badge-blocked, .dark .badge-inactive {
+  background-color: rgba(122, 33, 49, 0.25);
+  color: #FCA5A5;
+  border-color: rgba(122, 33, 49, 0.5);
+}
+
+/* HCI Accessibility: High Contrast Mode */
+.high-contrast {
+  --border-color: #000000 !important;
+  --text-main: #000000 !important;
+  --muted-text: #222222 !important;
+}
+
+.dark.high-contrast,
+.high-contrast.dark {
+  --border-color: #FFFFFF !important;
+  --text-main: #FFFFFF !important;
+  --muted-text: #DDDDDD !important;
+}
+
+.high-contrast table th,
+.high-contrast table td,
+.high-contrast .border,
+.high-contrast input,
+.high-contrast select,
+.high-contrast button {
+  border-width: 2px !important;
+  border-color: currentColor !important;
+}
+
+/* HCI Accessibility: Typography Density */
+html[data-density='compact'] {
+  font-size: 13.5px;
+}
+
+html[data-density='comfortable'] {
+  font-size: 17px;
+}
+
+html[data-density='compact'] table td,
+html[data-density='compact'] table th {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+html[data-density='comfortable'] table td,
+html[data-density='comfortable'] table th {
+  padding-top: 14px !important;
+  padding-bottom: 14px !important;
+}
+
+/* Page & Seal Animations and Transitions */
+/* NOTE: Keep pageEnter transform-free so `position: fixed` modals inside pages stay centered on the viewport. */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sealEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes sealFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-seal-enter {
+  animation: sealEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-seal-float {
+  animation: sealEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both,
+    sealFloat 4.5s ease-in-out 400ms infinite;
+}
+
+/* HCI Accessibility: Reduced Motion */
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-seal-enter,
+  .animate-seal-float {
+    animation: none !important;
+  }
+}
+
+/* Print Styles for Operational Reports */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  nav,
+  aside,
+  header,
+  form,
+  button,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 11px !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    border: 1px solid #d1d5db !important;
+    padding: 6px 8px !important;
+  }
+
+  .print-color-exact {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
 }
