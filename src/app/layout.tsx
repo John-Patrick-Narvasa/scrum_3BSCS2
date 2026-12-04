@@ -1,6 +1,6 @@
 // src/app/layout.tsx
 // Browser tab seal (favicon) is generated in `src/app/icon.tsx`.
-// Overall UI seal logo (Navbar, Homepage, Auth pages) is defined in `src/components/LogoSeal.tsx`
+// Overall UI seal logo (Navbar, Homepage, Auth pages) is defined in `src/components/LogoSeal.tsx`.
 import './globals.css'
 import React from 'react'
 import type { Metadata } from 'next'
