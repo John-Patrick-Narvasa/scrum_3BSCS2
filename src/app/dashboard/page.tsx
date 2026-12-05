@@ -1,270 +1,302 @@
-import React from 'react'
-import Link from 'next/link'
-import { redirect } from 'next/navigation'
-import { authService } from '@/lib/services/auth.service'
-import { Navbar } from '@/components/Navbar'
-import { StatusBadge, RoleBadge } from '@/components/Badges'
-import {
-  Users,
-  Package,
-  Briefcase,
-  ShoppingCart,
-  FileText,
-  CreditCard,
-  Shield,
-  Lock,
-  ArrowRight,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Building2,
-} from 'lucide-react'
-
-export const dynamic = 'force-dynamic'
+import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { createClient } from '@/lib/supabase/server'
+import DashboardOverview from './DashboardOverview'
 
 export default async function DashboardPage() {
-  const session = await authService.getSession()
+  const ctx = await getCurrentAuthUserContext()
+  const supabase = await createClient()
 
-  // If unauthenticated, redirect to login
-  if (!session) {
-    redirect('/auth/login')
+  const displayName = ctx?.profile?.firstname || ctx?.user?.email?.split('@')[0] || 'Member'
+  const role = ctx?.profile?.role ?? 'user'
+  const modules = ctx?.modules ?? []
+  const rights = ctx?.rights ?? []
+  const isSuperadmin = role === 'superadmin'
+  const isAdmin = role === 'admin'
+
+  const hasModule = (mod: string) =>
+    isSuperadmin || (isAdmin && (modules.length === 0 || modules.includes(mod))) || modules.includes(mod)
+
+  const canViewCust =
+    hasModule('customer') || rights.some((r) => r.startsWith('CUST_'))
+  const canViewProd =
+    hasModule('product') || rights.some((r) => r.startsWith('PROD_') || r.startsWith('PRICE_'))
+  const canViewHr =
+    hasModule('hr') ||
+    rights.some((r) => r.startsWith('EMP_') || r.startsWith('DEPT_') || r.startsWith('JOB_') || r.startsWith('JHIST_'))
+  const canViewOrders =
+    hasModule('sales') || rights.some((r) => r.startsWith('SALE_') || r.startsWith('SDTL_'))
+  const canViewFinance =
+    hasModule('sales') || rights.some((r) => r.startsWith('SALE_') || r.startsWith('PAY_'))
+
+  let customersCount = 0
+  let productsCount = 0
+  let openOrdersCount = 0
+  let totalRevenue = 0
+  let employeesCount = 0
+  let departmentsCount = 0
+  let jobsCount = 0
+  let monthlyData: Array<{ month: string; revenue: number; orders: number }> = []
+  let yearlyData: Array<{ year: string; revenue: number; orders: number }> = []
+  let rawSales: Array<{ salesdate: string; total_amount: number }> = []
+  let productDistribution: Array<{ unit: string; count: number }> = []
+  let topCustomers: Array<{ custno: string; custname: string; orders: number; total: number }> = []
+  let topProducts: Array<{ prodcode: string; description: string; unit: string; qty: number; orders: number }> = []
+  let deptDistribution: Array<{ code: string; name: string; count: number }> = []
+  let jobDistribution: Array<{ code: string; name: string; count: number }> = []
+
+  try {
+    const [
+      custRes,
+      prodRes,
+      openRes,
+      salesRes,
+      empRes,
+      deptRes,
+      jobRes,
+      jhistRes,
+      custSalesRes,
+      balRes,
+      sdtlRes,
+    ] = await Promise.all([
+      canViewCust
+        ? supabase.from('customer').select('*', { count: 'exact', head: true }).eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewProd
+        ? supabase.from('product').select('prodcode, description, unit', { count: 'exact' }).eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewOrders
+        ? supabase.from('v_sale_balance').select('*', { count: 'exact', head: true }).gt('open_balance', 0)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewFinance
+        ? supabase.from('v_sale_total').select('salesdate, total_amount').eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: [], error: null }),
+      canViewHr
+        ? supabase.from('employee').select('empno, sepdate', { count: 'exact' }).eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewHr
+        ? supabase.from('department').select('deptcode, deptname', { count: 'exact' }).eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewHr
+        ? supabase.from('job').select('jobcode, jobdesc', { count: 'exact' }).eq('is_deleted', false)
+        : Promise.resolve({ count: 0, data: null, error: null }),
+      canViewHr
+        ? supabase
+            .from('jobhistory')
+            .select('empno, deptcode, jobcode, effdate')
+            .eq('is_deleted', false)
+            .order('effdate', { ascending: false })
+        : Promise.resolve({ data: null, error: null }),
+      canViewCust || canViewFinance
+        ? supabase
+            .from('sales')
+            .select('transno, custno, customer:custno (custno, custname)')
+            .eq('is_deleted', false)
+        : Promise.resolve({ data: null, error: null }),
+      canViewCust || canViewFinance
+        ? supabase.from('v_sale_balance').select('transno, total_amount')
+        : Promise.resolve({ data: null, error: null }),
+      canViewProd || canViewFinance
+        ? supabase
+            .from('salesdetail')
+            .select('prodcode, quantity, product:prodcode (prodcode, description, unit)')
+            .eq('is_deleted', false)
+        : Promise.resolve({ data: null, error: null }),
+    ])
+
+    customersCount = custRes?.count ?? 0
+    productsCount = prodRes?.count ?? 0
+    openOrdersCount = openRes?.count ?? 0
+    const todayStr = new Date().toISOString().slice(0, 10)
+    const activeEmpSet = new Set<string>()
+    for (const e of (empRes?.data ?? []) as Array<{ empno: string; sepdate: string | null }>) {
+      if (!e.sepdate || e.sepdate > todayStr) {
+        activeEmpSet.add(e.empno)
+      }
+    }
+    employeesCount = canViewHr ? activeEmpSet.size : 0
+    departmentsCount = deptRes?.count ?? 0
+    jobsCount = jobRes?.count ?? 0
+
+    // Product Distribution (by unit)
+    if (canViewProd && prodRes?.data) {
+      const unitMap = new Map<string, number>()
+      for (const p of prodRes.data as Array<{ unit?: string | null }>) {
+        const u = (p.unit || 'other').toLowerCase()
+        unitMap.set(u, (unitMap.get(u) ?? 0) + 1)
+      }
+      productDistribution = Array.from(unitMap.entries())
+        .map(([unit, count]) => ({ unit, count }))
+        .sort((a, b) => b.count - a.count)
+    }
+
+    // Top Customers
+    if ((canViewCust || canViewFinance) && custSalesRes?.data) {
+      const totalByTrans = new Map<string, number>()
+      for (const b of (balRes?.data ?? []) as Array<{ transno: string | null; total_amount: number | null }>) {
+        if (b.transno) totalByTrans.set(b.transno, Number(b.total_amount ?? 0))
+      }
+      const custAgg = new Map<string, { custno: string; custname: string; orders: number; total: number }>()
+      for (const s of custSalesRes.data as any[]) {
+        const cust = Array.isArray(s.customer) ? s.customer[0] : s.customer
+        const existing = custAgg.get(s.custno) ?? {
+          custno: s.custno,
+          custname: cust?.custname ?? s.custno,
+          orders: 0,
+          total: 0,
+        }
+        existing.orders += 1
+        existing.total += totalByTrans.get(s.transno) ?? 0
+        custAgg.set(s.custno, existing)
+      }
+      topCustomers = Array.from(custAgg.values())
+        .sort((a, b) => b.total - a.total || b.orders - a.orders)
+        .slice(0, 5)
+    }
+
+    // Top Products Sales
+    if ((canViewProd || canViewFinance) && sdtlRes?.data) {
+      const prodAgg = new Map<
+        string,
+        { prodcode: string; description: string; unit: string; qty: number; orders: number }
+      >()
+      for (const line of sdtlRes.data as any[]) {
+        const prod = Array.isArray(line.product) ? line.product[0] : line.product
+        const existing = prodAgg.get(line.prodcode) ?? {
+          prodcode: line.prodcode,
+          description: prod?.description ?? line.prodcode,
+          unit: prod?.unit ?? 'pc',
+          qty: 0,
+          orders: 0,
+        }
+        existing.qty += Number(line.quantity ?? 0)
+        existing.orders += 1
+        prodAgg.set(line.prodcode, existing)
+      }
+      topProducts = Array.from(prodAgg.values())
+        .sort((a, b) => b.qty - a.qty)
+        .slice(0, 5)
+    }
+
+    // HR Department & Job Distribution (based on latest active job history per active employee)
+    if (canViewHr && jhistRes?.data) {
+      const todayStr = new Date().toISOString().slice(0, 10)
+      const deptNameMap = new Map<string, string>()
+      for (const d of (deptRes?.data ?? []) as Array<{ deptcode: string; deptname: string | null }>) {
+        deptNameMap.set(d.deptcode, d.deptname || d.deptcode)
+      }
+      const jobNameMap = new Map<string, string>()
+      for (const j of (jobRes?.data ?? []) as Array<{ jobcode: string; jobdesc: string | null }>) {
+        jobNameMap.set(j.jobcode, j.jobdesc || j.jobcode)
+      }
+
+      const latestByEmp = new Map<string, { deptcode: string; jobcode: string }>()
+      for (const h of jhistRes.data as Array<{ empno: string; deptcode: string; jobcode: string; effdate: string }>) {
+        if (h.effdate > todayStr) continue
+        if (!activeEmpSet.has(h.empno)) continue
+        if (!latestByEmp.has(h.empno)) {
+          latestByEmp.set(h.empno, { deptcode: h.deptcode, jobcode: h.jobcode })
+        }
+      }
+
+      const deptCounts = new Map<string, number>()
+      const jobCounts = new Map<string, number>()
+      for (const cur of latestByEmp.values()) {
+        deptCounts.set(cur.deptcode, (deptCounts.get(cur.deptcode) ?? 0) + 1)
+        jobCounts.set(cur.jobcode, (jobCounts.get(cur.jobcode) ?? 0) + 1)
+      }
+
+      deptDistribution = Array.from(deptCounts.entries())
+        .map(([code, count]) => ({ code, name: deptNameMap.get(code) ?? code, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6)
+
+      jobDistribution = Array.from(jobCounts.entries())
+        .map(([code, count]) => ({ code, name: jobNameMap.get(code) ?? code, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6)
+    }
+
+    const salesTotals = salesRes?.data
+    if (canViewFinance && salesTotals && salesTotals.length > 0) {
+      rawSales = salesTotals.map((s: any) => ({
+        salesdate: String(s.salesdate),
+        total_amount: Number(s.total_amount ?? 0),
+      }))
+      totalRevenue = rawSales.reduce((acc, row) => acc + row.total_amount, 0)
+
+      const monthMap: Record<string, { revenue: number; orders: number }> = {}
+      const yearMap: Record<string, { revenue: number; orders: number }> = {}
+
+      salesTotals.forEach((sale: any) => {
+        const date = new Date(sale.salesdate)
+        if (!isNaN(date.getTime())) {
+          const mName = date.toLocaleString('default', { month: 'short' })
+          const yName = String(date.getFullYear())
+          const amount = Number(sale.total_amount ?? 0)
+
+          monthMap[mName] = monthMap[mName] || { revenue: 0, orders: 0 }
+          monthMap[mName].revenue += amount
+          monthMap[mName].orders += 1
+
+          yearMap[yName] = yearMap[yName] || { revenue: 0, orders: 0 }
+          yearMap[yName].revenue += amount
+          yearMap[yName].orders += 1
+        }
+      })
+
+      const monthOrder = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+      monthlyData = monthOrder
+        .filter((m) => monthMap[m] !== undefined)
+        .map((m) => ({
+          month: m,
+          revenue: monthMap[m].revenue,
+          orders: monthMap[m].orders,
+        }))
+
+      yearlyData = Object.keys(yearMap)
+        .sort()
+        .map((y) => ({
+          year: y,
+          revenue: yearMap[y].revenue,
+          orders: yearMap[y].orders,
+        }))
+    }
+  } catch {
+    // If database queries fail, reflect clean zero states rather than misleading mock data
+    customersCount = 0
+    productsCount = 0
+    openOrdersCount = 0
+    totalRevenue = 0
+    monthlyData = []
+    yearlyData = []
+    rawSales = []
   }
 
-  // Derive which modules are accessible based on session role & permissions
-  const isSuperadmin = session.role === 'superadmin'
-  const isAdmin = session.role === 'admin'
-  const isPending = session.status === 'pending'
-  const isBlocked = session.status === 'blocked'
-
-  const hasCustomer = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('CUST_'))
-  const hasProduct = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('PROD_') || p.startsWith('PRICE_'))
-  const hasHR = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('EMP_') || p.startsWith('DEPT_') || p.startsWith('JOB_') || p.startsWith('JHIST_'))
-  const hasSales = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('SALE_') || p.startsWith('SDTL_'))
-  const hasReports = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('REP_'))
-  const hasPayments = isSuperadmin || isAdmin || session.permissions.some((p) => p.startsWith('PAY_'))
-  const hasAdmin = isSuperadmin || isAdmin
-
-  const modules = [
-    {
-      id: 'customer',
-      title: 'Customer Management',
-      description: 'Manage client accounts, addresses, contact details, and account status.',
-      icon: Users,
-      href: '/dashboard/customer',
-      accessible: !isPending && hasCustomer,
-      rights: ['CUST_ADD', 'CUST_EDIT', 'CUST_DEL'],
-      color: 'bg-emerald-600',
-    },
-    {
-      id: 'product',
-      title: 'Product Catalog & Pricing',
-      description: 'Inventory items, stock levels, reorder thresholds, and price history records.',
-      icon: Package,
-      href: '/dashboard/product/catalog',
-      accessible: !isPending && hasProduct,
-      rights: ['PROD_ADD', 'PROD_EDIT', 'PROD_DEL', 'PRICE_ADD'],
-      color: 'bg-teal-700',
-    },
-    {
-      id: 'hr',
-      title: 'Human Resources',
-      description: 'Employee profiles, department structure, job roles, and career history.',
-      icon: Briefcase,
-      href: '/dashboard/hr/employees',
-      accessible: !isPending && hasHR,
-      rights: ['EMP_ADD', 'DEPT_ADD', 'JOB_ADD', 'JHIST_VIEW'],
-      color: 'bg-primary-green',
-    },
-    {
-      id: 'sales',
-      title: 'Sales & Orders',
-      description: 'Process transactions, sales line items, and invoice tracking.',
-      icon: ShoppingCart,
-      href: '/dashboard/sales/orders',
-      accessible: !isPending && hasSales,
-      rights: ['SALE_ADD', 'SALE_EDIT', 'SDTL_VIEW'],
-      color: 'bg-leaf-green',
-    },
-    {
-      id: 'payments',
-      title: 'Payments & Receipts',
-      description: 'Official receipts (OR), payment allocations, and outstanding balances.',
-      icon: CreditCard,
-      href: '/dashboard/sales/payments',
-      accessible: !isPending && hasPayments,
-      rights: ['PAY_VIEW', 'PAY_ADD'],
-      color: 'bg-amber-600',
-    },
-    {
-      id: 'reports',
-      title: 'Enterprise Reports',
-      description: 'Top customers, active personnel, product master summaries, and revenue logs.',
-      icon: FileText,
-      href: '/dashboard/reports',
-      accessible: !isPending && hasReports,
-      rights: ['REP_TOPCUST', 'REP_PRODMASTER', 'REP_TOPSALES'],
-      color: 'bg-stone-700',
-    },
-    {
-      id: 'admin',
-      title: 'User & Access Rights',
-      description: 'Approve pending accounts, assign role privileges, and inspect the audit trail.',
-      icon: Shield,
-      href: '/dashboard/admin/rights',
-      accessible: !isPending && hasAdmin,
-      rights: ['SUPERADMIN', 'ADMIN_MGT'],
-      color: 'bg-primary-green',
-    },
-  ]
-
   return (
-    <div className="min-h-screen bg-cream-bg flex flex-col">
-      <Navbar session={session} />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Pending Approval Banner */}
-        {isPending && (
-          <div className="mb-8 p-5 bg-amber-50 border-2 border-banana-gold rounded-lg shadow-sm">
-            <div className="flex items-start space-x-3">
-              <Clock className="w-6 h-6 text-amber-700 flex-shrink-0 mt-0.5" />
-              <div>
-                <h3 className="text-base font-bold text-amber-950">
-                  Account Registration Pending Approval
-                </h3>
-                <p className="mt-1 text-sm text-amber-900 leading-relaxed">
-                  Your account has been registered with{' '}
-                  <span className="font-bold">PENDING</span> status. In compliance with
-                  Hope, Inc. ERP security policy, all module actions remain locked until a
-                  System Administrator or Superadmin reviews and approves your account.
-                </p>
-                <div className="mt-3 flex items-center space-x-4 text-xs font-semibold text-amber-800">
-                  <span>Username: @{session.username}</span>
-                  <span>&bull;</span>
-                  <span>Registered Role: {session.role}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Welcome Header */}
-        <div className="bg-white border border-stone-200 rounded-card p-6 shadow-card mb-8">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <div className="flex items-center space-x-3">
-                <h1 className="text-2xl font-black text-charcoal-text tracking-tight">
-                  Welcome, {session.fullName}
-                </h1>
-                <RoleBadge role={session.role} />
-                <StatusBadge status={session.status} />
-              </div>
-              <p className="mt-1 text-sm text-muted-text">
-                Hope, Inc. Enterprise Resource Planning &bull; Manila Operations Hub
-              </p>
-            </div>
-
-            <div className="flex items-center space-x-3 bg-stone-50 p-2.5 rounded-lg border border-stone-200 text-xs">
-              <div>
-                <span className="text-muted-text">Permissions: </span>
-                <span className="font-bold text-primary-green">
-                  {isSuperadmin
-                    ? 'Full Superadmin Bypass (All 40 Rights)'
-                    : `${session.permissions.length} rights granted`}
-                </span>
-              </div>
-              {hasAdmin && (
-                <Link
-                  href="/dashboard/admin/rights"
-                  className="px-3 py-1 bg-banana-gold text-charcoal-text font-bold rounded hover:brightness-105 transition-all"
-                >
-                  Manage Users
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Module Tiles Section (Task S1-DEV-08) */}
-        <div className="mb-6 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-extrabold text-charcoal-text tracking-tight uppercase">
-              System Modules
-            </h2>
-            <p className="text-xs text-muted-text">
-              Server-gated module switches according to your assigned rights
-            </p>
-          </div>
-          <div className="text-xs text-muted-text font-mono">
-            Active Session: @{session.username}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {modules.map((mod) => {
-            const Icon = mod.icon
-            return (
-              <div
-                key={mod.id}
-                className={`flex flex-col justify-between p-6 rounded-card border transition-all ${
-                  mod.accessible
-                    ? 'bg-white border-stone-200 shadow-card hover:border-primary-green/40 hover:shadow-md'
-                    : 'bg-stone-50 border-stone-200 opacity-70'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div
-                      className={`w-12 h-12 rounded-lg flex items-center justify-center text-white ${mod.color}`}
-                    >
-                      <Icon className="w-6 h-6" />
-                    </div>
-                    {mod.accessible ? (
-                      <span className="inline-flex items-center text-xs font-bold text-leaf-green bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
-                        Accessible
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center text-xs font-medium text-stone-500 bg-stone-200 px-2 py-0.5 rounded">
-                        <Lock className="w-3.5 h-3.5 mr-1 text-stone-400" />
-                        Restricted
-                      </span>
-                    )}
-                  </div>
-
-                  <h3 className="text-base font-bold text-charcoal-text mb-1">
-                    {mod.title}
-                  </h3>
-                  <p className="text-xs text-muted-text leading-relaxed mb-4">
-                    {mod.description}
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t border-stone-100 flex items-center justify-between">
-                  {mod.accessible ? (
-                    <Link
-                      href={mod.href}
-                      className="inline-flex items-center text-xs font-bold text-primary-green hover:text-leaf-green transition-colors"
-                    >
-                      Open Module
-                      <ArrowRight className="w-3.5 h-3.5 ml-1" />
-                    </Link>
-                  ) : (
-                    <span className="text-[11px] text-stone-400 italic">
-                      {isPending
-                        ? 'Requires admin approval'
-                        : 'Contact Admin for rights assignment'}
-                    </span>
-                  )}
-
-                  <span className="text-[10px] font-mono text-stone-400">
-                    {mod.id.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </main>
-    </div>
+    <DashboardOverview
+      displayName={displayName}
+      role={role}
+      rights={rights}
+      canViewCust={canViewCust}
+      canViewProd={canViewProd}
+      canViewHr={canViewHr}
+      canViewOrders={canViewOrders}
+      canViewFinance={canViewFinance}
+      customersCount={customersCount}
+      productsCount={productsCount}
+      openOrdersCount={openOrdersCount}
+      totalRevenue={totalRevenue}
+      employeesCount={employeesCount}
+      departmentsCount={departmentsCount}
+      jobsCount={jobsCount}
+      monthlyData={monthlyData}
+      yearlyData={yearlyData}
+      rawSales={rawSales}
+      productDistribution={productDistribution}
+      topCustomers={topCustomers}
+      topProducts={topProducts}
+      deptDistribution={deptDistribution}
+      jobDistribution={jobDistribution}
+    />
   )
 }
