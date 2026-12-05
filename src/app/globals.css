@@ -232,6 +232,7 @@ html[data-density='comfortable'] table th {
   html,
   body {
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
@@ -246,29 +247,31 @@ html[data-density='comfortable'] table th {
     display: none !important;
   }
 
+  .animate-page-enter,
+  .animate-seal-enter,
+  .animate-seal-float {
+    animation: none !important;
+  }
+
   table {
     width: 100% !important;
     border-collapse: collapse !important;
     font-size: 11px !important;
+    page-break-inside: auto !important;
   }
 
   thead {
-    display: table-header-group;
+    display: table-header-group !important;
   }
 
   tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   th,
   td {
     border: 1px solid #d1d5db !important;
     padding: 6px 8px !important;
-  }
-
-  .print-color-exact {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 }

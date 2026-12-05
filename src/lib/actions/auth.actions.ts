@@ -17,7 +17,6 @@
 // ============================================================================
 'use server'
 
-import crypto from 'crypto'
 import { headers, cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -51,7 +50,6 @@ import {
   authenticateUserCredentials,
   registerUser,
   signInWithGoogle,
-  buildGoogleRegisterAuthUrl,
   exchangeAuthCode,
   sendPasswordResetEmail,
   updatePassword,
@@ -492,20 +490,7 @@ export async function signInWithGoogleAction(mode: 'login' | 'register' = 'login
   let redirectUrl: string | null = null
   try {
     const origin = await getOrigin()
-    if (mode === 'register') {
-      const state = crypto.randomBytes(16).toString('hex')
-      const cookieStore = await cookies()
-      cookieStore.set('hope_google_oauth_state', state, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 600,
-        path: '/',
-      })
-      redirectUrl = buildGoogleRegisterAuthUrl(origin, state)
-    } else {
-      redirectUrl = await signInWithGoogle(origin, 'login')
-    }
+    redirectUrl = await signInWithGoogle(origin, mode)
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Google authentication failed.'
     return { success: false, error: message }
@@ -823,31 +808,15 @@ export async function updateCurrentUserPasswordAction(formData: {
 /**
  * Remove account password for users who have an active Google OAuth provider attached.
  */
-export async function removePasswordAction(currentPassword?: string) {
+export async function removePasswordAction() {
   try {
     const supabase = await createClient()
     const {
       data: { user },
     } = await supabase.auth.getUser()
 
-    if (!user || !user.email) {
+    if (!user) {
       return { success: false, error: 'User is not authenticated.' }
-    }
-
-    if (!currentPassword || !currentPassword.trim()) {
-      return {
-        success: false,
-        error: 'Please enter your current password to remove it.',
-      }
-    }
-
-    const isPasswordValid = await verifyCurrentPassword(user.email, currentPassword)
-    if (!isPasswordValid) {
-      return {
-        success: false,
-        error: 'Current password is incorrect. Please enter your current password or reset it first.',
-        showForgotPassword: true,
-      }
     }
 
     const { error } = await supabase.rpc('remove_user_password', {
