@@ -39,6 +39,7 @@ interface Props {
   actualRole: string
   modules: string[]
   rights: string[]
+  catalog?: { module_code: string; right_code: string; description: string }[]
   hasPassword?: boolean
   hasGoogleOAuth?: boolean
 }
@@ -50,14 +51,19 @@ export default function SettingsManager({
   actualRole,
   modules,
   rights,
+  catalog = [],
   hasPassword = true,
   hasGoogleOAuth = false,
 }: Props) {
   const router = useRouter()
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({})
+
+  function toggleModuleDropdown(modCode: string) {
+    setExpandedModules((prev) => ({ ...prev, [modCode]: !prev[modCode] }))
+  }
   const [userHasPassword, setUserHasPassword] = useState(hasPassword)
   const [removeLoading, setRemoveLoading] = useState(false)
   const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
-  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     setUserHasPassword(hasPassword)
@@ -327,20 +333,10 @@ export default function SettingsManager({
   }
 
   async function handleRemovePassword() {
-    if (!passwordForm.currentPassword.trim()) {
-      setShowRemoveConfirm(false)
-      setPassFeedback({
-        type: 'err',
-        text: 'Please enter your current password above before removing your password.',
-      })
-      return
-    }
-
     setRemoveLoading(true)
     setPassFeedback(null)
-    setShowForgotLink(false)
 
-    const res = await removePasswordAction(passwordForm.currentPassword)
+    const res = await removePasswordAction()
     setRemoveLoading(false)
     setShowRemoveConfirm(false)
 
@@ -354,9 +350,6 @@ export default function SettingsManager({
       })
       router.refresh()
     } else {
-      if ((res as { showForgotPassword?: boolean }).showForgotPassword) {
-        setShowForgotLink(true)
-      }
       setPassFeedback({
         type: 'err',
         text: res.error || 'Failed to remove password.',
@@ -664,19 +657,9 @@ export default function SettingsManager({
                   {!showRemoveConfirm ? (
                     <button
                       type="button"
-                      onClick={() => {
-                        if (!passwordForm.currentPassword.trim()) {
-                          setPassFeedback({
-                            type: 'err',
-                            text: 'Please enter your current password in the Current Password field above to remove your password.',
-                          })
-                          return
-                        }
-                        setPassFeedback(null)
-                        setShowRemoveConfirm(true)
-                      }}
+                      onClick={() => setShowRemoveConfirm(true)}
                       className="px-3 py-1.5 text-xs font-medium text-maroon hover:text-red-700 dark:text-red-300 dark:hover:text-red-200 border border-maroon/30 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
-                      title="Requires your current password. Removes password and relies solely on Google OAuth sign-in."
+                      title="Remove password and rely solely on Google OAuth sign-in"
                     >
                       Remove Password
                     </button>
@@ -756,129 +739,112 @@ export default function SettingsManager({
           </div>
         </div>
 
-        {/* Clickable Module Dropdowns */}
-        <div className="pt-2 space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-text dark:text-dark-muted">
-            Module Access &amp; Granted Rights (Click to expand)
+        {/* Clickable Module & Rights Dropdowns */}
+        <div className="pt-3 border-t border-gray-100 dark:border-dark-border space-y-2">
+          <div className="text-xs font-bold text-charcoal-text dark:text-dark-text">
+            Module Access &amp; Granular Rights Breakdown
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <p className="text-[11px] text-muted-text dark:text-dark-muted">
+            Click any module below to inspect your granted permissions and quick-navigate.
+          </p>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
             {[
-              {
-                key: 'customer',
-                label: 'Customer Module',
-                href: '/dashboard/customer',
-                allRights: ['CUST_ADD', 'CUST_EDIT', 'CUST_DEL'],
-              },
-              {
-                key: 'product',
-                label: 'Product & Pricing',
-                href: '/dashboard/product/catalog',
-                allRights: ['PROD_ADD', 'PROD_EDIT', 'PROD_DEL', 'PRICE_ADD', 'PRICE_EDIT', 'PRICE_DEL'],
-              },
-              {
-                key: 'hr',
-                label: 'Human Resources',
-                href: '/dashboard/hr/employees',
-                allRights: [
-                  'JOB_ADD', 'JOB_EDIT', 'JOB_DEL',
-                  'DEPT_ADD', 'DEPT_EDIT', 'DEPT_DEL',
-                  'EMP_ADD', 'EMP_EDIT', 'EMP_DEL',
-                  'JHIST_VIEW', 'JHIST_ADD', 'JHIST_EDIT', 'JHIST_DEL',
-                ],
-              },
-              {
-                key: 'sales',
-                label: 'Sales & Payments',
-                href: '/dashboard/sales/orders',
-                allRights: [
-                  'SALE_ADD', 'SALE_EDIT', 'SALE_DEL',
-                  'SDTL_VIEW', 'SDTL_ADD', 'SDTL_EDIT', 'SDTL_DEL',
-                  'PAY_VIEW', 'PAY_ADD', 'PAY_EDIT', 'PAY_DEL',
-                ],
-              },
-              {
-                key: 'reports',
-                label: 'Reports Subsystem',
-                href: '/dashboard/reports',
-                allRights: [
-                  'REP_TOPCUST', 'REP_PRODMASTER', 'REP_TOPPROD',
-                  'REP_ACTEMP', 'REP_ALLEMP', 'REP_JOBHIST', 'REP_TOPSALES',
-                ],
-              },
-              ...(effectiveRole === 'superadmin' || effectiveRole === 'admin'
-                ? [
-                    {
-                      key: 'admin',
-                      label: 'User & Rights Admin',
-                      href: '/dashboard/admin/rights',
-                      allRights: ['ROLE_ADMIN_ACCESS'],
-                    },
-                  ]
-                : []),
+              { code: 'customer', label: 'Customer Management', href: '/dashboard/customer' },
+              { code: 'product', label: 'Product Catalog & Pricing', href: '/dashboard/product/catalog' },
+              { code: 'hr', label: 'Human Resources & Payroll', href: '/dashboard/hr/employees' },
+              { code: 'sales', label: 'Sales Orders & Invoicing', href: '/dashboard/sales/orders' },
+              { code: 'payment', label: 'Payments & Receipts', href: '/dashboard/sales/payments' },
+              { code: 'reports', label: 'Operational & Executive Reports', href: '/dashboard/reports' },
             ].map((mod) => {
-              const isSuper = effectiveRole === 'superadmin'
-              const hasModule =
-                isSuper ||
-                modules.some((m) => m.toLowerCase() === mod.key) ||
-                (mod.key === 'admin' && effectiveRole === 'admin')
-              const grantedRights = isSuper
-                ? mod.allRights
-                : mod.allRights.filter((r) => rights.includes(r))
-              const isOpen = !!expandedModules[mod.key]
+              const modCatalog = catalog.filter((c) => c.module_code === mod.code)
+              const isAll = effectiveRole === 'superadmin' || effectiveRole === 'admin'
+              const grantedInMod = isAll
+                ? modCatalog.map((c) => c.right_code)
+                : modCatalog.filter((c) => rights.includes(c.right_code)).map((c) => c.right_code)
+              const isModuleEnabled = isAll || modules.includes(mod.code) || grantedInMod.length > 0
+              const isExpanded = Boolean(expandedModules[mod.code])
 
               return (
                 <div
-                  key={mod.key}
-                  className="border border-gray-200 dark:border-dark-border rounded-lg bg-[#FAF7F0]/60 dark:bg-dark-bg overflow-hidden"
+                  key={mod.code}
+                  className="border border-gray-200 dark:border-dark-border rounded-lg bg-[#FAF7F0]/60 dark:bg-dark-bg/60 overflow-hidden"
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      setExpandedModules((prev) => ({ ...prev, [mod.key]: !prev[mod.key] }))
-                    }
-                    className="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-gray-100/70 dark:hover:bg-dark-surface/60 transition"
+                    onClick={() => toggleModuleDropdown(mod.code)}
+                    aria-expanded={isExpanded}
+                    className="w-full p-3 flex items-center justify-between text-left hover:bg-emerald-50/50 dark:hover:bg-dark-border/40 transition"
                   >
-                    <div className="flex items-center gap-2">
-                      {isOpen ? (
-                        <ChevronDown className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+                    <div className="flex items-center gap-2 min-w-0">
+                      {isExpanded ? (
+                        <ChevronDown className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
                       ) : (
-                        <ChevronRight className="w-4 h-4 text-muted-text dark:text-dark-muted" />
+                        <ChevronRight className="w-4 h-4 text-muted-text shrink-0" />
                       )}
-                      <span className="text-xs font-semibold text-charcoal-text dark:text-dark-text">
-                        {mod.label}
-                      </span>
+                      <div className="truncate">
+                        <div className="text-xs font-bold text-charcoal-text dark:text-dark-text truncate">
+                          {mod.label}
+                        </div>
+                        <div className="text-[10px] font-mono text-muted-text dark:text-dark-muted">
+                          {isAll
+                            ? `Full Access (${modCatalog.length}/${modCatalog.length})`
+                            : `${grantedInMod.length}/${modCatalog.length} rights granted`}
+                        </div>
+                      </div>
                     </div>
+
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                        hasModule
-                          ? 'bg-emerald-100 dark:bg-emerald-950/50 text-primary-green dark:text-leaf-green'
-                          : 'bg-gray-200 dark:bg-dark-border text-muted-text dark:text-dark-muted'
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                        isModuleEnabled ? 'badge-active' : 'badge-inactive'
                       }`}
                     >
-                      {hasModule ? `${grantedRights.length}/${mod.allRights.length} Rights` : 'No Access'}
+                      {isModuleEnabled ? 'Enabled' : 'Restricted'}
                     </span>
                   </button>
-                  {isOpen && (
-                    <div className="px-3 pb-3 pt-2 border-t border-gray-200 dark:border-dark-border bg-white dark:bg-dark-surface space-y-2">
-                      <div className="flex flex-wrap gap-1.5">
-                        {mod.allRights.map((r) => {
-                          const enabled = grantedRights.includes(r)
-                          return (
-                            <span
-                              key={r}
-                              className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
-                                enabled
-                                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green font-semibold'
-                                  : 'bg-gray-50 dark:bg-dark-bg border-gray-200 dark:border-dark-border text-gray-400 line-through'
-                              }`}
-                            >
-                              {r}
-                            </span>
-                          )
-                        })}
-                      </div>
-                      {hasModule && (
-                        <div className="pt-1">
+
+                  {isExpanded && (
+                    <div className="px-3 pb-3 pt-1 border-t border-gray-200/70 dark:border-dark-border bg-white dark:bg-dark-surface space-y-2">
+                      {modCatalog.length === 0 ? (
+                        <div className="text-[11px] text-muted-text italic py-1">
+                          No granular rights defined for this module.
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 gap-1 pt-1">
+                          {modCatalog.map((r) => {
+                            const hasRight = isAll || rights.includes(r.right_code)
+                            return (
+                              <div
+                                key={r.right_code}
+                                className={`flex items-center justify-between gap-2 px-2 py-1 rounded text-[11px] ${
+                                  hasRight
+                                    ? 'bg-emerald-50/70 dark:bg-emerald-950/30 text-charcoal-text dark:text-dark-text'
+                                    : 'bg-gray-50 dark:bg-dark-bg/40 text-muted-text opacity-70'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <span className="font-mono font-bold text-primary-green dark:text-leaf-green mr-1.5">
+                                    {r.right_code}
+                                  </span>
+                                  <span className="text-[10px] text-muted-text dark:text-dark-muted">
+                                    {r.description}
+                                  </span>
+                                </div>
+                                <span
+                                  className={`text-[10px] font-semibold shrink-0 ${
+                                    hasRight ? 'text-leaf-green' : 'text-maroon'
+                                  }`}
+                                >
+                                  {hasRight ? 'Granted' : 'Denied'}
+                                </span>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      )}
+
+                      {isModuleEnabled && (
+                        <div className="pt-1 flex justify-end">
                           <Link
                             href={mod.href}
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-green dark:text-leaf-green hover:underline"
