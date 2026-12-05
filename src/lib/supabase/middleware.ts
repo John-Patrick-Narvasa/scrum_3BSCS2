@@ -1,17 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { Database } from '../../types/database.types'
 
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({
-    request,
-  })
+  let supabaseResponse = NextResponse.next({ request })
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co'
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || 'placeholder-key'
-
-  const supabase = createServerClient(
-    supabaseUrl,
-    supabaseKey,
+  const supabase = createServerClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         getAll() {
@@ -19,9 +15,7 @@ export async function updateSession(request: NextRequest) {
         },
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          supabaseResponse = NextResponse.next({
-            request,
-          })
+          supabaseResponse = NextResponse.next({ request })
           cookiesToSet.forEach(({ name, value, options }) =>
             supabaseResponse.cookies.set(name, value, options)
           )
@@ -30,14 +24,29 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  try {
-    if (typeof (supabase.auth as any)?.getClaims === 'function') {
-      await (supabase.auth as any).getClaims()
-    } else if (typeof supabase?.auth?.getUser === 'function') {
-      await supabase.auth.getUser()
-    }
-  } catch {
-    // Graceful fallback when backend or auth is not initialized
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  const pathname = request.nextUrl.pathname
+  const isAuthPage =
+    pathname.startsWith('/auth') &&
+    !pathname.startsWith('/auth/reset-password') &&
+    !pathname.startsWith('/auth/set-password') &&
+    !pathname.startsWith('/auth/callback') &&
+    !pathname.startsWith('/auth/google-register-callback')
+  const isDashboardPage = pathname.startsWith('/dashboard')
+
+  if (!user && isDashboardPage) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/login'
+    return NextResponse.redirect(url)
+  }
+
+  if (user && isAuthPage) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/dashboard'
+    return NextResponse.redirect(url)
   }
 
   return supabaseResponse
