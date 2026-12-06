@@ -1,7 +1,7 @@
 // src/app/dashboard/admin/rights/AdminRightsManager.tsx
 'use client'
 
-import React, { useState, useTransition } from 'react'
+import React, { useState, useMemo, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   approveUserAction,
@@ -24,9 +24,12 @@ import {
   Lock,
   Unlock,
   UserCheck,
-  ChevronDown,
-  ChevronUp,
+  Users,
 } from 'lucide-react'
+import { SortChevron } from '@/components/SortChevron'
+
+type UserSortField = 'account' | 'status' | 'role' | 'created_at'
+type AuditSortField = 'action_at' | 'action_by' | 'action' | 'table_name' | 'record_key'
 
 interface UserRecord {
   id: string
@@ -61,9 +64,20 @@ export default function AdminRightsManager({
 
   const [modalUser, setModalUser] = useState<UserRecord | null>(null)
   const [modalRights, setModalRights] = useState<string[]>([])
+  const [activeSubTab, setActiveSubTab] = useState<'users' | 'audit'>('users')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'blocked'>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  // User table sorting
+  const [userSortField, setUserSortField] = useState<UserSortField>('created_at')
+  const [userSortAsc, setUserSortAsc] = useState(false)
+
+  // Audit table filter & sorting
+  const [auditSearch, setAuditSearch] = useState('')
+  const [auditTableFilter, setAuditTableFilter] = useState('ALL')
+  const [auditSortField, setAuditSortField] = useState<AuditSortField>('action_at')
+  const [auditSortAsc, setAuditSortAsc] = useState(false)
 
   const [blockModal, setBlockModal] = useState<{
     isOpen: boolean
@@ -241,17 +255,106 @@ export default function AdminRightsManager({
     })
   }
 
-  // Filter users based on tab and search
-  const filteredUsers = users.filter((u) => {
-    const matchesStatus = statusFilter === 'all' || u.status === statusFilter
-    const term = searchTerm.toLowerCase()
-    const matchesSearch =
-      !term ||
-      u.email.toLowerCase().includes(term) ||
-      (u.firstname && u.firstname.toLowerCase().includes(term)) ||
-      (u.lastname && u.lastname.toLowerCase().includes(term))
-    return matchesStatus && matchesSearch
-  })
+  // Filter and sort users
+  const filteredUsers = useMemo(() => {
+    const filtered = users.filter((u) => {
+      const matchesStatus = statusFilter === 'all' || u.status === statusFilter
+      const term = searchTerm.toLowerCase()
+      const matchesSearch =
+        !term ||
+        u.email.toLowerCase().includes(term) ||
+        (u.firstname && u.firstname.toLowerCase().includes(term)) ||
+        (u.lastname && u.lastname.toLowerCase().includes(term))
+      return matchesStatus && matchesSearch
+    })
+
+    return [...filtered].sort((a, b) => {
+      let valA: string | number = ''
+      let valB: string | number = ''
+
+      if (userSortField === 'account') {
+        valA = `${a.firstname ?? ''} ${a.lastname ?? ''} ${a.email}`.toLowerCase().trim()
+        valB = `${b.firstname ?? ''} ${b.lastname ?? ''} ${b.email}`.toLowerCase().trim()
+      } else if (userSortField === 'status') {
+        valA = a.status
+        valB = b.status
+      } else if (userSortField === 'role') {
+        valA = a.role
+        valB = b.role
+      } else if (userSortField === 'created_at') {
+        valA = new Date(a.created_at).getTime()
+        valB = new Date(b.created_at).getTime()
+      }
+
+      if (valA < valB) return userSortAsc ? -1 : 1
+      if (valA > valB) return userSortAsc ? 1 : -1
+      return 0
+    })
+  }, [users, statusFilter, searchTerm, userSortField, userSortAsc])
+
+  function handleUserSort(field: UserSortField) {
+    if (userSortField === field) {
+      setUserSortAsc(!userSortAsc)
+    } else {
+      setUserSortField(field)
+      setUserSortAsc(true)
+    }
+  }
+
+  function handleAuditSort(field: AuditSortField) {
+    if (auditSortField === field) {
+      setAuditSortAsc(!auditSortAsc)
+    } else {
+      setAuditSortField(field)
+      setAuditSortAsc(field !== 'action_at')
+    }
+  }
+
+  const auditTables = useMemo(() => {
+    if (!auditLogs) return []
+    return Array.from(new Set(auditLogs.map((l) => String(l.table_name || '')).filter(Boolean))).sort()
+  }, [auditLogs])
+
+  const sortedAuditLogs = useMemo(() => {
+    if (!auditLogs) return []
+    const term = auditSearch.trim().toLowerCase()
+    const filtered = auditLogs.filter((log) => {
+      if (auditTableFilter !== 'ALL' && log.table_name !== auditTableFilter) return false
+      if (!term) return true
+      return (
+        String(log.action_by || '').toLowerCase().includes(term) ||
+        String(log.table_name || '').toLowerCase().includes(term) ||
+        String(log.action || '').toLowerCase().includes(term) ||
+        String(log.record_key || log.record_id || '').toLowerCase().includes(term)
+      )
+    })
+
+    return [...filtered].sort((a, b) => {
+      let valA: string | number = ''
+      let valB: string | number = ''
+
+      if (auditSortField === 'action_at') {
+        valA = new Date(a.action_at || 0).getTime()
+        valB = new Date(b.action_at || 0).getTime()
+      } else if (auditSortField === 'action_by') {
+        valA = String(a.action_by || '').toLowerCase()
+        valB = String(b.action_by || '').toLowerCase()
+      } else if (auditSortField === 'action') {
+        valA = String(a.action || '').toLowerCase()
+        valB = String(b.action || '').toLowerCase()
+      } else if (auditSortField === 'table_name') {
+        valA = String(a.table_name || '').toLowerCase()
+        valB = String(b.table_name || '').toLowerCase()
+      } else if (auditSortField === 'record_key') {
+        valA = String(a.record_key || a.record_id || '').toLowerCase()
+        valB = String(b.record_key || b.record_id || '').toLowerCase()
+      }
+
+      if (valA < valB) return auditSortAsc ? -1 : 1
+      if (valA > valB) return auditSortAsc ? 1 : -1
+      return 0
+    })
+  }, [auditLogs, auditSearch, auditTableFilter, auditSortField, auditSortAsc])
 
   const countActive = users.filter((u) => u.status === 'active').length
   const countPending = users.filter((u) => u.status === 'pending').length
@@ -298,7 +401,39 @@ export default function AdminRightsManager({
         </div>
       )}
 
-      {/* Filter Tabs and Search Bar */}
+      {/* Sub-Tabs Navigation (Superadmin gets separate Audit Trail tab) */}
+      {isSuperadmin && (
+        <div className="flex items-center gap-2 border-b border-gray-200 dark:border-dark-border">
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('users')}
+            className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 ${
+              activeSubTab === 'users'
+                ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
+                : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>User Accounts &amp; RBAC ({users.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('audit')}
+            className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 ${
+              activeSubTab === 'audit'
+                ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
+                : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>System Audit Trail ({auditLogs?.length ?? 0})</span>
+          </button>
+        </div>
+      )}
+
+      {(!isSuperadmin || activeSubTab === 'users') && (
+        <>
+          {/* Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-dark-surface p-3 rounded-lg border border-gray-200 dark:border-dark-border shadow-sm">
         {/* Status Filter Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
@@ -367,12 +502,44 @@ export default function AdminRightsManager({
       {/* User Accounts Table */}
       <div className="overflow-x-auto border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card">
         <table className="w-full text-xs text-left">
-          <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider">
+          <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider select-none">
             <tr>
-              <th className="p-3">User Account</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">System Role</th>
-              <th className="p-3">Audit Stamp</th>
+              <th
+                onClick={() => handleUserSort('account')}
+                className="p-3 cursor-pointer hover:text-primary-green transition"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>User Account</span>
+                  <SortChevron active={userSortField === 'account'} ascending={userSortAsc} />
+                </div>
+              </th>
+              <th
+                onClick={() => handleUserSort('status')}
+                className="p-3 cursor-pointer hover:text-primary-green transition"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Status</span>
+                  <SortChevron active={userSortField === 'status'} ascending={userSortAsc} />
+                </div>
+              </th>
+              <th
+                onClick={() => handleUserSort('role')}
+                className="p-3 cursor-pointer hover:text-primary-green transition"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>System Role</span>
+                  <SortChevron active={userSortField === 'role'} ascending={userSortAsc} />
+                </div>
+              </th>
+              <th
+                onClick={() => handleUserSort('created_at')}
+                className="p-3 cursor-pointer hover:text-primary-green transition"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Audit Stamp</span>
+                  <SortChevron active={userSortField === 'created_at'} ascending={userSortAsc} />
+                </div>
+              </th>
               <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -531,6 +698,8 @@ export default function AdminRightsManager({
           </tbody>
         </table>
       </div>
+        </>
+      )}
 
       {/* Permissions Modal with Hierarchical Checkbox Tree */}
       {modalUser && (
@@ -817,42 +986,131 @@ export default function AdminRightsManager({
         </div>
       )}
 
-      {/* System Audit Log Trail (Superadmin Only) */}
-      {isSuperadmin && auditLogs && auditLogs.length > 0 && (
+      {/* System Audit Log Trail Sub-Tab (Superadmin Only) */}
+      {isSuperadmin && activeSubTab === 'audit' && (
         <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card p-5 space-y-4">
-          <div className="flex items-center gap-2 border-b border-gray-200 dark:border-dark-border pb-3">
-            <FileText className="w-4 h-4 text-primary-green dark:text-leaf-green" />
-            <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
-              Recent System Administration Audit Trail
-            </h2>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-dark-border pb-3">
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                System Administration Audit Trail
+              </h2>
+              <span className="text-[11px] font-mono text-muted-text dark:text-dark-muted">
+                ({sortedAuditLogs.length} entries)
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={auditTableFilter}
+                onChange={(e) => setAuditTableFilter(e.target.value)}
+                className="p-1.5 text-xs rounded-md border border-gray-300 dark:border-dark-border bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
+                aria-label="Filter audit logs by table"
+              >
+                <option value="ALL">All Tables</option>
+                {auditTables.map((tbl) => (
+                  <option key={tbl} value={tbl}>
+                    {tbl}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative w-full sm:w-60">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search executor, table, key..."
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-md border border-gray-300 dark:border-dark-border bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:outline-none focus:ring-1 focus:ring-primary-green"
+                />
+              </div>
+            </div>
           </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
-              <thead className="bg-[#FAF7F0] dark:bg-dark-bg uppercase text-muted-text dark:text-dark-muted font-semibold">
+              <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold select-none">
                 <tr>
-                  <th className="p-2">Timestamp</th>
-                  <th className="p-2">Executor</th>
-                  <th className="p-2">Action</th>
-                  <th className="p-2">Table</th>
-                  <th className="p-2">Target Key</th>
+                  <th
+                    onClick={() => handleAuditSort('action_at')}
+                    className="p-2.5 cursor-pointer hover:text-primary-green transition"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>Timestamp</span>
+                      <SortChevron active={auditSortField === 'action_at'} ascending={auditSortAsc} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleAuditSort('action_by')}
+                    className="p-2.5 cursor-pointer hover:text-primary-green transition"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>Executor</span>
+                      <SortChevron active={auditSortField === 'action_by'} ascending={auditSortAsc} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleAuditSort('action')}
+                    className="p-2.5 cursor-pointer hover:text-primary-green transition"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>Action</span>
+                      <SortChevron active={auditSortField === 'action'} ascending={auditSortAsc} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleAuditSort('table_name')}
+                    className="p-2.5 cursor-pointer hover:text-primary-green transition"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>Table</span>
+                      <SortChevron active={auditSortField === 'table_name'} ascending={auditSortAsc} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleAuditSort('record_key')}
+                    className="p-2.5 cursor-pointer hover:text-primary-green transition"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <span>Target Key</span>
+                      <SortChevron active={auditSortField === 'record_key'} ascending={auditSortAsc} />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 dark:divide-dark-border font-mono text-[11px]">
-                {auditLogs.slice(0, 10).map((log, idx) => (
-                  <tr key={log.audit_id || log.id || idx} className="hover:bg-gray-50/50 dark:hover:bg-dark-border/30">
-                    <td className="p-2 text-muted-text dark:text-dark-muted whitespace-nowrap">
-                      {new Date(log.action_at).toLocaleString()}
+                {sortedAuditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-muted-text dark:text-dark-muted font-sans">
+                      No audit log entries match your filter criteria.
                     </td>
-                    <td className="p-2 font-semibold text-leaf-green">{log.action_by}</td>
-                    <td className="p-2">
-                      <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-dark-border text-charcoal-text dark:text-dark-text">
-                        {log.action}
-                      </span>
-                    </td>
-                    <td className="p-2 text-charcoal-text dark:text-dark-text">{log.table_name}</td>
-                    <td className="p-2 text-gray-500 dark:text-dark-muted">{log.record_key || log.record_id || '-'}</td>
                   </tr>
-                ))}
+                ) : (
+                  sortedAuditLogs.map((log, idx) => (
+                    <tr key={log.audit_id || log.id || idx} className="hover:bg-gray-50/50 dark:hover:bg-dark-border/30">
+                      <td className="p-2.5 text-muted-text dark:text-dark-muted whitespace-nowrap">
+                        {new Date(log.action_at).toLocaleString()}
+                      </td>
+                      <td className="p-2.5 font-semibold text-leaf-green">{log.action_by}</td>
+                      <td className="p-2.5">
+                        <span
+                          className={`px-1.5 py-0.5 rounded font-semibold ${
+                            log.action === 'DELETE'
+                              ? 'badge-inactive'
+                              : log.action === 'RESTORE'
+                              ? 'badge-pending'
+                              : 'bg-gray-100 dark:bg-dark-border text-charcoal-text dark:text-dark-text'
+                          }`}
+                        >
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="p-2.5 text-charcoal-text dark:text-dark-text">{log.table_name}</td>
+                      <td className="p-2.5 text-gray-500 dark:text-dark-muted">{log.record_key || log.record_id || '-'}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

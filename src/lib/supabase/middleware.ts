@@ -28,8 +28,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const isAuthPage = request.nextUrl.pathname.startsWith('/auth')
-  const isDashboardPage = request.nextUrl.pathname.startsWith('/dashboard')
+  const pathname = request.nextUrl.pathname
+  const isAuthEntryPage = pathname === '/auth/login' || pathname === '/auth/register'
+  const isDashboardPage = pathname.startsWith('/dashboard')
 
   if (!user && isDashboardPage) {
     const url = request.nextUrl.clone()
@@ -37,7 +38,9 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url)
   }
 
-  if (user && isAuthPage) {
+  // Only redirect authenticated users away from login/register entry pages
+  // (allow /auth/callback, /auth/reset-password, and /auth/set-password even when signed in)
+  if (user && isAuthEntryPage && !request.nextUrl.searchParams.has('error')) {
     const url = request.nextUrl.clone()
     url.pathname = '/dashboard'
     return NextResponse.redirect(url)

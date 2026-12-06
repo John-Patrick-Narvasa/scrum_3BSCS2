@@ -229,6 +229,11 @@ html[data-density='comfortable'] table th {
 
 /* Print Styles for Operational Reports */
 @media print {
+  @page {
+    size: auto;
+    margin: 12mm;
+  }
+
   nav,
   aside,
   header,
@@ -238,15 +243,31 @@ html[data-density='comfortable'] table th {
     display: none !important;
   }
 
-    body {
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   table {
     width: 100% !important;
     border-collapse: collapse !important;
     font-size: 11px !important;
+    page-break-inside: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
   }
 
   th,

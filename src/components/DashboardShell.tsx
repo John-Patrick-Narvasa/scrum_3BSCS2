@@ -63,7 +63,7 @@ export default function DashboardShell({
     : true
 
   return (
-    <div className="h-screen overflow-hidden bg-[#FAF7F0] dark:bg-dark-bg text-[#1C2A1E] dark:text-dark-text flex flex-col transition-colors">
+    <div className="h-screen overflow-hidden print:h-auto print:overflow-visible print:block bg-[#FAF7F0] dark:bg-dark-bg text-[#1C2A1E] dark:text-dark-text flex flex-col transition-colors">
       <Navbar
         userEmail={userEmail}
         fullName={fullName}
@@ -73,7 +73,7 @@ export default function DashboardShell({
         onToggleMobileMenu={() => setMobileOpen((prev) => !prev)}
       />
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden print:block print:overflow-visible">
         <Sidebar
           effectiveRole={effectiveRole}
           rights={rights}
@@ -82,10 +82,10 @@ export default function DashboardShell({
           onCloseMobile={() => setMobileOpen(false)}
         />
 
-        <main className="flex-1 min-w-0 p-2 sm:p-4 overflow-y-auto overscroll-contain">
+        <main className="flex-1 min-w-0 p-2 sm:p-4 overflow-y-auto overscroll-contain print:overflow-visible print:p-0">
           {/* FLOW 2: Pending state banner for newly registered / unapproved accounts */}
           {accountStatus === 'pending' && (
-            <div className="mb-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-sm">
+            <div className="mb-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-sm print:hidden">
               <Clock className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
               <div className="text-xs space-y-1">
                 <div className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
@@ -102,7 +102,7 @@ export default function DashboardShell({
 
           {/* Recommendation to set password for Google-registered users without a password */}
           {showPasswordRecommendation && (
-            <div className="mb-4 p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 flex items-start justify-between gap-3 shadow-sm">
+            <div className="mb-4 p-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 flex items-start justify-between gap-3 shadow-sm print:hidden">
               <div className="flex items-start gap-3">
                 <KeyRound className="w-5 h-5 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
                 <div className="text-xs space-y-1">

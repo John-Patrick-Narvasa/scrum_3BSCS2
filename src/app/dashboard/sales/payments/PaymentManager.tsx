@@ -17,9 +17,6 @@ import {
   RotateCcw,
   Check,
   X,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   CheckCircle2,
   AlertCircle,
   Search,
@@ -29,6 +26,7 @@ import {
   User,
   Calendar,
 } from 'lucide-react'
+import { SortChevron } from '@/components/SortChevron'
 
 interface SaleBalanceRow {
   transno: string
@@ -268,18 +266,10 @@ export default function PaymentManager({
       <button
         type="button"
         onClick={() => handleSort(field)}
-        className="inline-flex items-center gap-1.5 uppercase font-semibold hover:text-charcoal-text dark:hover:text-dark-text transition group"
+        className="inline-flex items-center gap-1.5 uppercase font-semibold hover:text-primary-green dark:hover:text-leaf-green transition group"
       >
         <span>{label}</span>
-        {isCurrent ? (
-          sortAsc ? (
-            <ArrowUp className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
-          ) : (
-            <ArrowDown className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
-          )
-        ) : (
-          <ArrowUpDown className="w-3.5 h-3.5 text-gray-400 opacity-60 group-hover:opacity-100" />
-        )}
+        <SortChevron active={isCurrent} ascending={sortAsc} />
       </button>
     )
   }

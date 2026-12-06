@@ -24,6 +24,8 @@ import {
   AlertCircle,
 } from 'lucide-react'
 
+import { CareerPositionStatus } from '@/lib/utils/job-history'
+
 interface HistoryRecord {
   empno: string
   jobcode: string
@@ -32,7 +34,14 @@ interface HistoryRecord {
   salary: number | null
   is_deleted?: boolean
   stamp?: string | null
-  employee?: { empno: string; firstname: string | null; lastname: string | null } | null
+  careerStatus?: CareerPositionStatus
+  employee?: {
+    empno: string
+    firstname: string | null
+    lastname: string | null
+    sepdate?: string | null
+    is_deleted?: boolean | null
+  } | null
   job?: { jobcode: string; jobdesc: string | null } | null
   department?: { deptcode: string; deptname: string | null } | null
 }
@@ -50,7 +59,7 @@ interface Props {
   initialStatus: 'Active' | 'Inactive' | 'All'
 }
 
-type SortField = 'employee' | 'job' | 'department' | 'effdate' | 'salary' | 'status' | 'stamp'
+type SortField = 'employee' | 'job' | 'department' | 'effdate' | 'careerStatus' | 'salary' | 'status' | 'stamp'
 
 export default function JobHistoryManager({
   initialRecords,
@@ -120,6 +129,16 @@ export default function JobHistoryManager({
       } else if (sortField === 'effdate') {
         valA = a.effdate || ''
         valB = b.effdate || ''
+      } else if (sortField === 'careerStatus') {
+        const rank: Record<string, number> = {
+          current: 0,
+          latest_separated: 1,
+          scheduled: 2,
+          past: 3,
+          inactive: 4,
+        }
+        valA = rank[a.careerStatus || 'past'] ?? 3
+        valB = rank[b.careerStatus || 'past'] ?? 3
       } else if (sortField === 'salary') {
         valA = a.salary ?? -1
         valB = b.salary ?? -1
@@ -391,6 +410,20 @@ export default function JobHistoryManager({
               </th>
 
               <th
+                onClick={() => handleSort('careerStatus')}
+                className="p-3 cursor-pointer hover:text-primary-green transition select-none"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span>Role Indicator</span>
+                  {sortField === 'careerStatus' ? (
+                    sortAsc ? <ChevronUp className="w-3.5 h-3.5 text-primary-green" /> : <ChevronDown className="w-3.5 h-3.5 text-primary-green" />
+                  ) : (
+                    <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" />
+                  )}
+                </div>
+              </th>
+
+              <th
                 onClick={() => handleSort('salary')}
                 className="p-3 text-right cursor-pointer hover:text-primary-green transition select-none"
               >
@@ -443,7 +476,7 @@ export default function JobHistoryManager({
             {sortedRecords.length === 0 ? (
               <tr>
                 <td
-                  colSpan={canSeeStamp ? 8 : 6}
+                  colSpan={canSeeStamp ? 9 : 7}
                   className="p-6 text-center text-muted-text dark:text-dark-muted"
                 >
                   No career records found matching criteria.
@@ -452,12 +485,15 @@ export default function JobHistoryManager({
             ) : (
               sortedRecords.map((r) => {
                 const rowKey = `${r.empno}-${r.jobcode}-${r.effdate}`
+                const posStatus = r.careerStatus || (r.is_deleted ? 'inactive' : 'past')
                 return (
                   <tr
                     key={rowKey}
                     className={`transition ${
                       r.is_deleted
                         ? 'bg-rose-50/40 dark:bg-rose-950/15 text-muted-text'
+                        : posStatus === 'current'
+                        ? 'bg-emerald-50/35 dark:bg-emerald-950/15 hover:bg-emerald-50/60'
                         : 'hover:bg-gray-50/70 dark:hover:bg-dark-border/40'
                     }`}
                   >
@@ -465,8 +501,13 @@ export default function JobHistoryManager({
                       <div className="font-semibold text-charcoal-text dark:text-dark-text">
                         {r.employee ? `${r.employee.lastname}, ${r.employee.firstname}` : 'Employee'}
                       </div>
-                      <div className="font-mono text-[11px] text-primary-green dark:text-leaf-green">
-                        {r.empno}
+                      <div className="font-mono text-[11px] text-primary-green dark:text-leaf-green flex items-center gap-1.5">
+                        <span>{r.empno}</span>
+                        {r.employee?.sepdate && (
+                          <span className="text-[10px] text-amber-700 dark:text-amber-300">
+                            (Sep: {r.employee.sepdate})
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -490,6 +531,37 @@ export default function JobHistoryManager({
 
                     <td className="p-3 font-mono text-muted-text dark:text-dark-muted">
                       {r.effdate}
+                    </td>
+
+                    <td className="p-3 whitespace-nowrap">
+                      {posStatus === 'current' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold badge-active">
+                          ★ Current
+                        </span>
+                      )}
+                      {posStatus === 'latest_separated' && (
+                        <span
+                          className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold badge-pending"
+                          title={`Latest role held before separation on ${r.employee?.sepdate || ''}`}
+                        >
+                          Latest (Separated)
+                        </span>
+                      )}
+                      {posStatus === 'scheduled' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          Scheduled
+                        </span>
+                      )}
+                      {posStatus === 'past' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text dark:text-dark-muted">
+                          Past
+                        </span>
+                      )}
+                      {posStatus === 'inactive' && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold badge-inactive">
+                          Voided
+                        </span>
+                      )}
                     </td>
 
                     <td className="p-3 text-right font-mono font-semibold text-charcoal-text dark:text-dark-text">
