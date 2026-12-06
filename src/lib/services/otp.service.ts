@@ -39,24 +39,30 @@ function hashPassword(password: string): string {
 }
 
 export function encodePendingRegistration(data: {
+  mode?: 'email_signup' | 'google_signup'
   email: string
-  password: string
+  password?: string
   firstName: string
   lastName: string
+  idToken?: string
+  nonce?: string
   otp: string
   expiresAt: number
 }): string {
-  // We use symmetric encryption (AES-256-GCM) so the password can be retrieved
-  // ONLY on successful OTP verification to provision into Supabase Auth.
+  // We use symmetric encryption (AES-256-GCM) so the password or Google idToken
+  // can be retrieved ONLY on successful OTP verification to provision into Supabase Auth.
   const key = crypto.scryptSync(OTP_SECRET, 'hope_salt', 32)
   const iv = crypto.randomBytes(12)
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 
   const rawJson = JSON.stringify({
+    mode: data.mode ?? 'email_signup',
     email: data.email.trim().toLowerCase(),
-    password: data.password,
+    password: data.password ?? '',
     firstName: data.firstName.trim(),
     lastName: data.lastName.trim(),
+    idToken: data.idToken,
+    nonce: data.nonce,
     otp: data.otp.trim(),
     expiresAt: data.expiresAt,
   })
@@ -69,10 +75,13 @@ export function encodePendingRegistration(data: {
 }
 
 export function decodePendingRegistration(token: string): {
+  mode?: 'email_signup' | 'google_signup'
   email: string
   password: string
   firstName: string
   lastName: string
+  idToken?: string
+  nonce?: string
   otp: string
   expiresAt: number
 } | null {
@@ -146,6 +155,70 @@ export function decodeResetVerified(token: string): { email: string; expiresAt: 
     }
 
     const data = JSON.parse(json)
+    if (Date.now() > data.expiresAt) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
+export interface PendingGoogleOAuthState {
+  state: string
+  flow: 'login' | 'register'
+  nonce: string
+  expiresAt: number
+}
+
+export function encodeGoogleOAuthState(data: PendingGoogleOAuthState): string {
+  const json = JSON.stringify(data)
+  const sig = signPayload(json)
+  return Buffer.from(`${json}::${sig}`).toString('base64url')
+}
+
+export function decodeGoogleOAuthState(token: string): PendingGoogleOAuthState | null {
+  try {
+    const raw = Buffer.from(token, 'base64url').toString('utf8')
+    const [json, sig] = raw.split('::')
+    if (!json || !sig) return null
+
+    const expectedSig = signPayload(json)
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+      return null
+    }
+
+    const data = JSON.parse(json) as PendingGoogleOAuthState
+    if (Date.now() > data.expiresAt) return null
+    return data
+  } catch {
+    return null
+  }
+}
+
+export interface PendingPasswordRemovalData {
+  userId: string
+  email: string
+  otp: string
+  expiresAt: number
+}
+
+export function encodePendingPasswordRemoval(data: PendingPasswordRemovalData): string {
+  const json = JSON.stringify(data)
+  const sig = signPayload(json)
+  return Buffer.from(`${json}::${sig}`).toString('base64url')
+}
+
+export function decodePendingPasswordRemoval(token: string): PendingPasswordRemovalData | null {
+  try {
+    const raw = Buffer.from(token, 'base64url').toString('utf8')
+    const [json, sig] = raw.split('::')
+    if (!json || !sig) return null
+
+    const expectedSig = signPayload(json)
+    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+      return null
+    }
+
+    const data = JSON.parse(json) as PendingPasswordRemovalData
     if (Date.now() > data.expiresAt) return null
     return data
   } catch {

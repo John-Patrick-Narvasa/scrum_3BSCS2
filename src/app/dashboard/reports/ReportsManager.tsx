@@ -3,18 +3,19 @@
 import React, { useState, useMemo } from 'react'
 import { runReportAction } from '@/lib/actions/reports.actions'
 import { ReportType } from '@/lib/validations/reports.schema'
+import LogoSeal from '@/components/LogoSeal'
+import ReportVisualCharts from '@/components/ReportVisualCharts'
+import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
 import {
   FileText,
   Printer,
-  Calendar,
   Filter,
   CheckCircle2,
   Lock,
-  Building,
   Package,
   Users,
   ShoppingCart,
-  DollarSign,
+  BarChart3,
 } from 'lucide-react'
 
 interface Props {
@@ -141,7 +142,15 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [result, setResult] = useState<{ type: ReportType; data: any } | null>(null)
+  const [showChartsInView, setShowChartsInView] = useState(true)
+  const [includeChartsInPrint, setIncludeChartsInPrint] = useState(true)
+  const [result, setResult] = useState<{
+    type: ReportType
+    title: string
+    scopeLabel: string
+    generatedAt: string
+    data: any
+  } | null>(null)
 
   const currentMeta = REPORT_DEFINITIONS.find((r) => r.id === selectedReport)!
 
@@ -159,6 +168,14 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
     const effectiveDateFrom = dateFrom && dateFrom < minDate ? minDate : dateFrom
     const effectiveDateTo = dateTo && dateTo > maxDate ? maxDate : dateTo
+    const executedMeta = REPORT_DEFINITIONS.find((r) => r.id === selectedReport)!
+
+    let scopeLabel = 'All Active Records'
+    if (executedMeta.filterMode === 'DATE_TOPN') {
+      scopeLabel = `Period: ${effectiveDateFrom || 'Start'} to ${effectiveDateTo || 'Today'} • Top ${topN}`
+    } else if (executedMeta.filterMode === 'EMP_NO') {
+      scopeLabel = `Employee: ${empNo}`
+    }
 
     const res = await runReportAction({
       reportType: selectedReport,
@@ -170,7 +187,14 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
     setLoading(false)
     if (res.success && res.reportType) {
-      setResult({ type: res.reportType, data: res.data })
+      const resolvedMeta = REPORT_DEFINITIONS.find((r) => r.id === res.reportType) ?? executedMeta
+      setResult({
+        type: res.reportType,
+        title: resolvedMeta.label,
+        scopeLabel,
+        generatedAt: new Date().toLocaleDateString(),
+        data: res.data,
+      })
     } else {
       setResult(null)
       setError(res.error || JSON.stringify(res.errors))
@@ -178,9 +202,9 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
   }
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6 print:p-0 print:space-y-4">
       {/* Header Banner */}
-      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
         <div>
           <div className="flex items-center gap-2">
             <FileText className="w-5 h-5 text-primary-green dark:text-leaf-green" />
@@ -195,14 +219,37 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
         </div>
 
         {result && (
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-4 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition shadow-sm flex items-center gap-2 self-start md:self-center print:hidden"
-          >
-            <Printer className="w-4 h-4" />
-            <span>Print / Save as PDF</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-center">
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-charcoal-text dark:text-dark-text cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showChartsInView}
+                onChange={(e) => setShowChartsInView(e.target.checked)}
+                className="rounded text-primary-green focus:ring-primary-green"
+              />
+              <BarChart3 className="w-3.5 h-3.5 text-primary-green dark:text-leaf-green" />
+              <span>Show Visual Charts</span>
+            </label>
+
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-charcoal-text dark:text-dark-text cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeChartsInPrint}
+                onChange={(e) => setIncludeChartsInPrint(e.target.checked)}
+                className="rounded text-primary-green focus:ring-primary-green"
+              />
+              <span>Include Charts in Print</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover transition shadow-sm flex items-center gap-2"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Print / Save as PDF</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -418,20 +465,40 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="px-5 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover disabled:opacity-50 transition shadow-sm"
-        >
-          {loading ? 'Running Query...' : 'Generate Report'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3 ml-auto">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-charcoal-text dark:text-dark-text cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showChartsInView}
+              onChange={(e) => setShowChartsInView(e.target.checked)}
+              className="rounded text-primary-green focus:ring-primary-green"
+            />
+            <span>Show Visual Charts</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-medium text-charcoal-text dark:text-dark-text cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeChartsInPrint}
+              onChange={(e) => setIncludeChartsInPrint(e.target.checked)}
+              className="rounded text-primary-green focus:ring-primary-green"
+            />
+            <span>Print Charts</span>
+          </label>
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-5 py-2 bg-primary-green text-white text-xs font-semibold rounded-md hover:bg-primary-hover disabled:opacity-50 transition shadow-sm"
+          >
+            {loading ? 'Running Query...' : 'Generate Report'}
+          </button>
+        </div>
       </form>
 
       {/* Error Alert */}
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-lg border border-maroon/40 bg-red-50 dark:bg-red-950/30 text-maroon dark:text-red-300 text-xs flex items-center gap-2"
+          className="p-3.5 rounded-lg border border-maroon/40 bg-red-50 dark:bg-red-950/30 text-maroon dark:text-red-300 text-xs flex items-center gap-2 print:hidden"
         >
           <Lock className="w-4 h-4 shrink-0" />
           <span>{error}</span>
@@ -440,23 +507,41 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
 
       {/* Report Output Renderer & Printable Document */}
       {result && (
-        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
-          {/* Printable Official Header */}
-          <div className="p-4 bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border flex items-center justify-between">
-            <div>
-              <div className="text-xs uppercase font-bold tracking-wider text-primary-green dark:text-leaf-green">
-                Hope, Inc. / BAI Archives — Official Operational Report
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden print:overflow-visible print:border-0 print:shadow-none">
+          {/* Printable Official Header with Organization Logo Seal */}
+          <div className="p-4 sm:p-5 bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <LogoSeal size="md" />
+              <div>
+                <div className="text-[11px] uppercase font-bold tracking-wider text-primary-green dark:text-leaf-green">
+                  Hope, Inc. / BAI Archives — Official Operational Report
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-charcoal-text dark:text-dark-text mt-0.5">
+                  {result.title}
+                </h2>
+                <div className="text-[11px] text-muted-text dark:text-dark-muted font-mono">
+                  {result.scopeLabel}
+                </div>
               </div>
-              <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text mt-0.5">
-                {currentMeta.label}
-              </h2>
             </div>
-            <div className="text-right text-[11px] font-mono text-muted-text dark:text-dark-muted">
-              Generated: {new Date().toLocaleDateString()}
+            <div className="text-right text-[11px] font-mono text-muted-text dark:text-dark-muted shrink-0">
+              <div>Generated: {result.generatedAt}</div>
+              <div>Role: {effectiveRole.toUpperCase()}</div>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Optional Visual Aids / Charts & Graphs */}
+          {(showChartsInView || includeChartsInPrint) && (
+            <ReportVisualCharts
+              reportType={result.type}
+              data={result.data}
+              className={`${showChartsInView ? 'block' : 'hidden'} ${
+                includeChartsInPrint ? 'print:block' : 'print:hidden'
+              }`}
+            />
+          )}
+
+          <div className="overflow-x-auto print:overflow-visible">
             {result.type === 'TOP_CUSTOMERS' && (
               <table className="w-full text-xs text-left">
                 <thead className="bg-gray-50 dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text font-semibold">
@@ -638,29 +723,66 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                   <thead className="bg-gray-50 dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text font-semibold">
                     <tr>
                       <th className="p-3">Effective Date</th>
+                      <th className="p-3">Role Status</th>
                       <th className="p-3">Job Title</th>
                       <th className="p-3">Department</th>
                       <th className="p-3 text-right">Compensation Rate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
-                    {result.data.history.map((h: any) => (
-                      <tr key={`${h.empno}-${h.jobcode}-${h.effdate}`}>
-                        <td className="p-3 font-mono">{h.effdate}</td>
-                        <td className="p-3 font-medium">
-                          <span className="font-mono text-primary-green font-semibold">{h.jobcode}</span> — {h.jobdesc}
-                        </td>
-                        <td className="p-3">
-                          <span className="font-mono text-muted-text">{h.deptcode}</span> — {h.deptname}
-                        </td>
-                        <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
-                          ₱{h.salary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                        </td>
-                      </tr>
-                    ))}
+                    {(() => {
+                      const statusMap = computeCareerPositionStatuses(
+                        result.data.history.map((h: any) => ({
+                          empno: h.empno,
+                          effdate: h.effdate,
+                          jobcode: h.jobcode,
+                          sepdate: result.data.employee?.sepdate ?? null,
+                        }))
+                      )
+                      return result.data.history.map((h: any) => {
+                        const posStatus =
+                          statusMap.get(`${h.empno}|${h.jobcode}|${h.effdate}`) ?? 'past'
+                        return (
+                          <tr key={`${h.empno}-${h.jobcode}-${h.effdate}`}>
+                            <td className="p-3 font-mono">{h.effdate}</td>
+                            <td className="p-3 whitespace-nowrap">
+                              {posStatus === 'current' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-active">
+                                  ★ Current
+                                </span>
+                              )}
+                              {posStatus === 'latest_separated' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-pending">
+                                  Latest (Separated)
+                                </span>
+                              )}
+                              {posStatus === 'scheduled' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                  Scheduled
+                                </span>
+                              )}
+                              {posStatus === 'past' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-muted-text">
+                                  Past
+                                </span>
+                              )}
+                            </td>
+                            <td className="p-3 font-medium">
+                              <span className="font-mono text-primary-green font-semibold">{h.jobcode}</span> — {h.jobdesc}
+                            </td>
+                            <td className="p-3">
+                              <span className="font-mono text-muted-text">{h.deptcode}</span> — {h.deptname}
+                            </td>
+                            <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
+                              ₱{h.salary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            </td>
+                          </tr>
+                        )
+                      })
+                    })()}
                     {result.data.history.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="p-4 text-center text-muted-text">
+                        <td colSpan={5} className="p-4 text-center text-muted-text">
                           No job history records recorded.
                         </td>
                       </tr>

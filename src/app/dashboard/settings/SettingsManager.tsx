@@ -21,13 +21,16 @@ import {
   RotateCcw,
   Sparkles,
   ArrowRight,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import LogoSeal from '@/components/LogoSeal'
 import PasswordRequirementTooltip from '@/components/PasswordRequirementTooltip'
 import {
   updateCurrentUserPasswordAction,
   attachPasswordForGoogleUserAction,
-  removePasswordAction,
+  requestRemovePasswordOtpAction,
+  confirmRemovePasswordWithOtpAction,
 } from '@/lib/actions/auth.actions'
 
 interface Props {
@@ -54,11 +57,36 @@ export default function SettingsManager({
   const router = useRouter()
   const [userHasPassword, setUserHasPassword] = useState(hasPassword)
   const [removeLoading, setRemoveLoading] = useState(false)
-  const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
+  const [removeStep, setRemoveStep] = useState<'idle' | 'confirm' | 'otp'>('idle')
+  const [removeOtp, setRemoveOtp] = useState('')
+  const [removeSecondsLeft, setRemoveSecondsLeft] = useState(60)
+
+  // Collapsible Settings Modules (dropdown / clickable accordion per module)
+  const [openModules, setOpenModules] = useState<{
+    appearance: boolean
+    security: boolean
+    branding: boolean
+    profile: boolean
+  }>({
+    appearance: true,
+    security: true,
+    branding: false,
+    profile: true,
+  })
+
+  function toggleModule(key: keyof typeof openModules) {
+    setOpenModules((prev) => ({ ...prev, [key]: !prev[key] }))
+  }
 
   useEffect(() => {
     setUserHasPassword(hasPassword)
   }, [hasPassword])
+
+  useEffect(() => {
+    if (removeStep !== 'otp' || removeSecondsLeft <= 0) return
+    const timer = setInterval(() => setRemoveSecondsLeft((s) => Math.max(0, s - 1)), 1000)
+    return () => clearInterval(timer)
+  }, [removeStep, removeSecondsLeft])
 
   // Appearance state
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('light')
@@ -323,15 +351,43 @@ export default function SettingsManager({
     }
   }
 
-  async function handleRemovePassword() {
+  async function handleSendRemovePasswordOtp() {
     setRemoveLoading(true)
     setPassFeedback(null)
 
-    const res = await removePasswordAction()
+    const res = await requestRemovePasswordOtpAction()
     setRemoveLoading(false)
-    setShowRemoveConfirm(false)
 
     if (res.success) {
+      setRemoveStep('otp')
+      setRemoveOtp('')
+      setRemoveSecondsLeft(60)
+      setPassFeedback({
+        type: 'ok',
+        text: res.message || `6-digit verification code sent to ${userEmail}.`,
+      })
+    } else {
+      setPassFeedback({
+        type: 'err',
+        text: res.error || 'Failed to send verification code.',
+      })
+    }
+  }
+
+  async function handleConfirmRemovePasswordOtp() {
+    if (!/^\d{6}$/.test(removeOtp)) {
+      setPassFeedback({ type: 'err', text: 'Please enter the 6-digit numeric OTP code.' })
+      return
+    }
+    setRemoveLoading(true)
+    setPassFeedback(null)
+
+    const res = await confirmRemovePasswordWithOtpAction(removeOtp)
+    setRemoveLoading(false)
+
+    if (res.success) {
+      setRemoveStep('idle')
+      setRemoveOtp('')
       setUserHasPassword(false)
       window.dispatchEvent(new Event('hope_password_removed'))
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' })
@@ -343,7 +399,7 @@ export default function SettingsManager({
     } else {
       setPassFeedback({
         type: 'err',
-        text: res.error || 'Failed to remove password.',
+        text: res.error || 'Failed to verify OTP or remove password.',
       })
     }
   }
@@ -351,29 +407,77 @@ export default function SettingsManager({
   return (
     <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
       {/* Header Banner */}
-      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-card flex items-center justify-between">
+      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <Settings className="w-5 h-5 text-primary-green dark:text-leaf-green" />
             <h1 className="text-xl sm:text-2xl font-bold text-charcoal-text dark:text-dark-text tracking-tight">
-              Application & Accessibility Settings
+              Application &amp; Accessibility Settings
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-muted-text dark:text-dark-muted mt-1">
-            Customize display preferences, HCI universal design options, high-contrast, and account credentials.
+            Click any settings module below to expand or collapse its configuration panel.
           </p>
+        </div>
+
+        {/* Clickable Module Quick-Toggle Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { key: 'appearance' as const, label: 'Theme & HCI' },
+            { key: 'security' as const, label: 'Security & Password' },
+            { key: 'branding' as const, label: 'Logo Seal' },
+            { key: 'profile' as const, label: 'Profile & Access' },
+          ].map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => toggleModule(item.key)}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold border transition inline-flex items-center gap-1 ${
+                openModules[item.key]
+                  ? 'bg-primary-green text-white border-primary-green shadow-sm'
+                  : 'bg-[#FAF7F0] dark:bg-dark-bg text-charcoal-text dark:text-dark-text border-gray-300 dark:border-dark-border hover:bg-gray-100'
+              }`}
+            >
+              <span>{item.label}</span>
+              {openModules[item.key] ? (
+                <ChevronUp className="w-3 h-3" />
+              ) : (
+                <ChevronDown className="w-3 h-3" />
+              )}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* 1. Theme & HCI Universal Design Preferences */}
-        <div className="p-5 border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card space-y-5">
-          <div className="flex items-center gap-2 border-b border-gray-100 dark:border-dark-border pb-3">
-            <Sun className="w-4 h-4 text-primary-green dark:text-leaf-green" />
-            <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
-              Theme & Universal Design Modes
-            </h2>
-          </div>
+      <div className="space-y-4">
+        {/* 1. Theme & HCI Universal Design Preferences (Dropdown Module) */}
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleModule('appearance')}
+            aria-expanded={openModules.appearance}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left bg-[#FAF7F0]/60 dark:bg-dark-bg/60 hover:bg-[#FAF7F0] dark:hover:bg-dark-bg transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <Sun className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <div>
+                <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  Theme &amp; Universal Design Modes
+                </h2>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Color palette, high-contrast accessibility, table density, and reduced motion
+                </p>
+              </div>
+            </div>
+            {openModules.appearance ? (
+              <ChevronUp className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-text shrink-0" />
+            )}
+          </button>
+
+          {openModules.appearance && (
+            <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-5">
 
           {/* Dark Mode Selector */}
           <div className="space-y-2">
@@ -485,16 +589,38 @@ export default function SettingsManager({
               />
             </div>
           </div>
+            </div>
+          )}
         </div>
 
-        {/* 2. Security & Password Update */}
-        <div className="p-5 border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card space-y-4">
-          <div className="flex items-center gap-2 border-b border-gray-100 dark:border-dark-border pb-3">
-            <KeyRound className="w-4 h-4 text-primary-green dark:text-leaf-green" />
-            <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
-              {!userHasPassword ? 'Set Initial Account Password' : 'Change Account Password'}
-            </h2>
-          </div>
+        {/* 2. Security & Password Update (Dropdown Module) */}
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleModule('security')}
+            aria-expanded={openModules.security}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left bg-[#FAF7F0]/60 dark:bg-dark-bg/60 hover:bg-[#FAF7F0] dark:hover:bg-dark-bg transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <KeyRound className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <div>
+                <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  {!userHasPassword ? 'Security & Set Initial Password' : 'Security & Password Management'}
+                </h2>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Change password, recover forgotten credentials via OTP, or OTP-verified password removal
+                </p>
+              </div>
+            </div>
+            {openModules.security ? (
+              <ChevronUp className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-text shrink-0" />
+            )}
+          </button>
+
+          {openModules.security && (
+            <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-4">
 
           {!userHasPassword && (
             <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 text-xs leading-relaxed">
@@ -645,89 +771,292 @@ export default function SettingsManager({
 
               {userHasPassword && hasGoogleOAuth && (
                 <div>
-                  {!showRemoveConfirm ? (
+                  {removeStep === 'idle' && (
                     <button
                       type="button"
-                      onClick={() => setShowRemoveConfirm(true)}
+                      onClick={() => setRemoveStep('confirm')}
                       className="px-3 py-1.5 text-xs font-medium text-maroon hover:text-red-700 dark:text-red-300 dark:hover:text-red-200 border border-maroon/30 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
-                      title="Remove password and rely solely on Google OAuth sign-in"
+                      title="Remove password and rely solely on Google OAuth sign-in (requires OTP)"
                     >
                       Remove Password
                     </button>
-                  ) : (
-                    <div className="flex items-center gap-2 bg-red-50 dark:bg-red-950/40 p-2 rounded border border-maroon/30 text-xs">
+                  )}
+
+                  {removeStep === 'confirm' && (
+                    <div className="flex flex-wrap items-center gap-2 bg-red-50 dark:bg-red-950/40 p-2.5 rounded border border-maroon/30 text-xs">
                       <span className="text-[11px] text-maroon dark:text-red-300">
-                        Remove password? (You will sign in via Google only)
+                        OTP email verification is required to remove your password.
                       </span>
                       <button
                         type="button"
                         disabled={removeLoading}
-                        onClick={handleRemovePassword}
-                        className="px-2 py-1 bg-maroon text-white text-[11px] font-bold rounded hover:bg-red-800 disabled:opacity-50 transition shadow-sm"
+                        onClick={handleSendRemovePasswordOtp}
+                        className="px-2.5 py-1 bg-maroon text-white text-[11px] font-bold rounded hover:bg-red-800 disabled:opacity-50 transition shadow-sm"
                       >
-                        {removeLoading ? 'Removing...' : 'Confirm'}
+                        {removeLoading ? 'Sending OTP...' : 'Send 6-Digit OTP'}
                       </button>
                       <button
                         type="button"
                         disabled={removeLoading}
-                        onClick={() => setShowRemoveConfirm(false)}
+                        onClick={() => setRemoveStep('idle')}
                         className="px-2 py-1 bg-gray-200 dark:bg-dark-border text-gray-700 dark:text-gray-300 text-[11px] rounded hover:bg-gray-300 transition"
                       >
                         Cancel
                       </button>
                     </div>
                   )}
+
+                  {removeStep === 'otp' && (
+                    <div className="p-3 bg-red-50/70 dark:bg-red-950/30 border border-maroon/30 rounded-lg space-y-2.5 text-xs max-w-sm">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-maroon dark:text-red-300">
+                          Enter 6-Digit OTP sent to {userEmail}
+                        </span>
+                        <span className="font-mono font-bold text-maroon dark:text-red-300">
+                          {removeSecondsLeft}s
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          placeholder="000000"
+                          value={removeOtp}
+                          onChange={(e) => setRemoveOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          className="w-28 p-1.5 border border-gray-300 dark:border-dark-border rounded text-center font-mono text-sm tracking-widest font-bold bg-white dark:bg-dark-surface text-charcoal-text dark:text-dark-text"
+                        />
+                        <button
+                          type="button"
+                          disabled={removeLoading || removeOtp.length !== 6}
+                          onClick={handleConfirmRemovePasswordOtp}
+                          className="px-2.5 py-1.5 bg-maroon text-white text-[11px] font-bold rounded hover:bg-red-800 disabled:opacity-50 transition"
+                        >
+                          {removeLoading ? 'Verifying...' : 'Verify & Remove'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={removeLoading || removeSecondsLeft > 0}
+                          onClick={handleSendRemovePasswordOtp}
+                          className="px-2 py-1.5 border border-gray-300 dark:border-dark-border text-[11px] rounded disabled:opacity-40 hover:bg-gray-100"
+                        >
+                          Resend
+                        </button>
+                        <button
+                          type="button"
+                          disabled={removeLoading}
+                          onClick={() => {
+                            setRemoveStep('idle')
+                            setRemoveOtp('')
+                          }}
+                          className="px-2 py-1.5 text-[11px] text-muted-text hover:text-charcoal-text"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
           </form>
+            </div>
+          )}
         </div>
 
-        {/* 3. Organization Branding & Seal Customization */}
-
-      </div>
-
-      {/* 3. System Diagnostics & Profile Summary */}
-      <div className="p-5 border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card space-y-4">
-        <div className="flex items-center gap-2 border-b border-gray-100 dark:border-dark-border pb-3">
-          <Shield className="w-4 h-4 text-primary-green dark:text-leaf-green" />
-          <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
-            Enterprise Profile & Authorization State
-          </h2>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-          <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
-            <span className="text-muted-text dark:text-dark-muted block">Signed In As</span>
-            <span className="font-semibold text-charcoal-text dark:text-dark-text">
-              {fullName || 'Staff Member'}
-            </span>
-            <span className="block font-mono text-[11px] text-gray-500">{userEmail}</span>
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
-            <span className="text-muted-text dark:text-dark-muted block">Assigned Role Tier</span>
-            <span className="font-mono font-bold uppercase text-primary-green dark:text-leaf-green">
-              {effectiveRole}
-            </span>
-            {actualRole !== effectiveRole && (
-              <span className="block text-[10px] text-amber-700">Previewing Preset</span>
+        {/* 3. Organization Branding & Seal Customization (Dropdown Module) */}
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleModule('branding')}
+            aria-expanded={openModules.branding}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left bg-[#FAF7F0]/60 dark:bg-dark-bg/60 hover:bg-[#FAF7F0] dark:hover:bg-dark-bg transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <ImageIcon className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <div>
+                <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  Organization Branding &amp; Seal Customization
+                </h2>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Customize the municipal seal displayed on navbar, auth screens, and printed reports
+                </p>
+              </div>
+            </div>
+            {openModules.branding ? (
+              <ChevronUp className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-text shrink-0" />
             )}
-          </div>
+          </button>
 
-          <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
-            <span className="text-muted-text dark:text-dark-muted block">Active Modules</span>
-            <span className="font-bold text-charcoal-text dark:text-dark-text">
-              {effectiveRole === 'superadmin' ? 'All (6 Switches)' : `${modules.length} Modules`}
-            </span>
-          </div>
+          {openModules.branding && (
+            <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-4">
+              {logoFeedback && (
+                <div
+                  role="alert"
+                  className={`p-3 rounded text-xs border flex items-center gap-2 ${
+                    logoFeedback.type === 'ok'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
+                      : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
+                  }`}
+                >
+                  {logoFeedback.type === 'ok' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{logoFeedback.text}</span>
+                </div>
+              )}
 
-          <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
-            <span className="text-muted-text dark:text-dark-muted block">Granular Rights</span>
-            <span className="font-bold text-charcoal-text dark:text-dark-text">
-              {effectiveRole === 'superadmin' ? 'Full Access (40/40)' : `${rights.length} Rights Granted`}
-            </span>
-          </div>
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                <div className="flex flex-col items-center gap-2">
+                  <LogoSeal size="xl" />
+                  <span className="text-[10px] font-mono text-muted-text">
+                    {activeLogo ? 'Custom Seal Active' : 'Default Emblem'}
+                  </span>
+                </div>
+
+                <div className="flex-1 space-y-3 text-xs w-full">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white font-semibold rounded cursor-pointer inline-flex items-center gap-1.5 transition">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload Seal Image</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {activeLogo && (
+                      <button
+                        type="button"
+                        onClick={handleResetLogo}
+                        className="px-3 py-1.5 border border-gray-300 dark:border-dark-border rounded font-semibold hover:bg-gray-100 dark:hover:bg-dark-border inline-flex items-center gap-1.5"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restore Default</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <form onSubmit={handleLogoUrlSave} className="flex gap-2">
+                    <input
+                      type="url"
+                      placeholder="Or paste custom seal image URL (https://...)"
+                      value={customLogoUrl}
+                      onChange={(e) => setCustomLogoUrl(e.target.value)}
+                      className="flex-1 p-2 border border-gray-300 dark:border-dark-border rounded text-xs bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-leaf-green hover:bg-emerald-700 text-white font-semibold rounded transition"
+                    >
+                      Apply URL
+                    </button>
+                  </form>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] font-semibold text-muted-text">Zoom: {logoZoom}%</span>
+                    <input
+                      type="range"
+                      min={75}
+                      max={150}
+                      value={logoZoom}
+                      onChange={(e) => handleZoomChange(Number(e.target.value))}
+                      className="flex-1 accent-primary-green"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 4. System Diagnostics & Profile Summary (Dropdown Module) */}
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleModule('profile')}
+            aria-expanded={openModules.profile}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left bg-[#FAF7F0]/60 dark:bg-dark-bg/60 hover:bg-[#FAF7F0] dark:hover:bg-dark-bg transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <Shield className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <div>
+                <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  Enterprise Profile &amp; Authorization State
+                </h2>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Active account identity, role tier, module switches, and granted granular rights
+                </p>
+              </div>
+            </div>
+            {openModules.profile ? (
+              <ChevronUp className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-text shrink-0" />
+            )}
+          </button>
+
+          {openModules.profile && (
+            <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                  <span className="text-muted-text dark:text-dark-muted block">Signed In As</span>
+                  <span className="font-semibold text-charcoal-text dark:text-dark-text">
+                    {fullName || 'Staff Member'}
+                  </span>
+                  <span className="block font-mono text-[11px] text-gray-500">{userEmail}</span>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                  <span className="text-muted-text dark:text-dark-muted block">Assigned Role Tier</span>
+                  <span className="font-mono font-bold uppercase text-primary-green dark:text-leaf-green">
+                    {effectiveRole}
+                  </span>
+                  {actualRole !== effectiveRole && (
+                    <span className="block text-[10px] text-amber-700">Previewing Preset</span>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                  <span className="text-muted-text dark:text-dark-muted block">Active Modules</span>
+                  <span className="font-bold text-charcoal-text dark:text-dark-text">
+                    {effectiveRole === 'superadmin' ? 'All (6 Switches)' : `${modules.length} Modules`}
+                  </span>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                  <span className="text-muted-text dark:text-dark-muted block">Granular Rights</span>
+                  <span className="font-bold text-charcoal-text dark:text-dark-text">
+                    {effectiveRole === 'superadmin' ? 'Full Access (40/40)' : `${rights.length} Rights Granted`}
+                  </span>
+                </div>
+              </div>
+
+              {rights.length > 0 && effectiveRole !== 'superadmin' && (
+                <div className="pt-2 border-t border-gray-100 dark:border-dark-border">
+                  <div className="text-[11px] font-semibold text-muted-text dark:text-dark-muted mb-2">
+                    Granted Right Codes:
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rights.map((r) => (
+                      <span
+                        key={r}
+                        className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-leaf-green/30 font-mono text-[10px] font-semibold text-primary-green dark:text-leaf-green"
+                      >
+                        {r}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

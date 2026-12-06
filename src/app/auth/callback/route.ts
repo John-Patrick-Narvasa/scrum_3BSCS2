@@ -13,9 +13,11 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { sendEmail } from '@/lib/services/email.service'
+import { resolveOriginFromHeaders } from '@/lib/utils/origin'
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
+  const { searchParams } = new URL(request.url)
+  const origin = resolveOriginFromHeaders(request.headers, request.url)
   const code = searchParams.get('code')
   const next = searchParams.get('next') ?? '/dashboard'
   const flow = searchParams.get('flow') ?? 'login'
@@ -51,23 +53,6 @@ export async function GET(request: Request) {
           )
         }
 
-        // Detect if this account was just created by OAuth during this login attempt
-        // (meaning they clicked login without having registered first)
-        const isNewlyCreated =
-          data.user.created_at &&
-          Date.now() - new Date(data.user.created_at).getTime() < 30000
-
-        if (isNewlyCreated && profile.status === 'pending') {
-          // Remove the auto-provisioned row and reject login
-          await supabase.from('app_user').delete().eq('id', data.user.id)
-          await supabase.auth.signOut()
-          return NextResponse.redirect(
-            `${origin}/auth/login?error=${encodeURIComponent(
-              'No account found with this Google email. Please register first.'
-            )}`
-          )
-        }
-
         // Blocked check
         if (profile.status === 'blocked') {
           await supabase.auth.signOut()
@@ -79,21 +64,18 @@ export async function GET(request: Request) {
         }
 
         // Decision — If exist? Yes: Proceed dashboard [pending state initially]
-        // Note: For pending accounts, we DO NOT kick them out to login with an error;
-        // they land on the dashboard which displays their pending approval banner.
         return NextResponse.redirect(`${origin}${next}`)
       }
 
       // ========================================================================
-      // FLOW 1: REGISTER PATH B (Google Sign-In Continue)
+      // FLOW 1: REGISTER PATH B (Fallback if direct Google OAuth is not configured)
       // ========================================================================
       if (flow === 'register') {
-        // Decision — If exist and already active? Acc already exists error
-        if (profile && profile.status === 'active') {
+        if (profile) {
           await supabase.auth.signOut()
           return NextResponse.redirect(
             `${origin}/auth/login?error=${encodeURIComponent(
-              'An active account with this Google email already exists. Please sign in instead.'
+              'An account with this Google email already exists. Please sign in instead.'
             )}`
           )
         }

@@ -17,9 +17,6 @@ import {
   Trash2,
   RotateCcw,
   Search,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -27,6 +24,8 @@ import {
   FileText,
   Calendar,
 } from 'lucide-react'
+import { SortChevron } from '@/components/SortChevron'
+import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
 
 type EmployeeRow = Database['public']['Tables']['employee']['Row']
 
@@ -40,7 +39,7 @@ interface Props {
   initialStatus: 'Active' | 'Inactive' | 'All'
 }
 
-type SortField = 'empno' | 'name' | 'gender' | 'birthdate' | 'hiredate' | 'status'
+type SortField = 'empno' | 'name' | 'gender' | 'birthdate' | 'hiredate' | 'sepdate' | 'status' | 'stamp'
 
 export default function EmployeeManager({
   initialEmployees,
@@ -74,6 +73,7 @@ export default function EmployeeManager({
   const [selectedTimeline, setSelectedTimeline] = useState<{
     empNo: string
     empName: string
+    sepDate: string | null
     records: any[]
   } | null>(null)
 
@@ -130,9 +130,15 @@ export default function EmployeeManager({
       } else if (sortField === 'hiredate') {
         valA = a.hiredate || ''
         valB = b.hiredate || ''
+      } else if (sortField === 'sepdate') {
+        valA = a.sepdate || ''
+        valB = b.sepdate || ''
       } else if (sortField === 'status') {
         valA = a.is_deleted ? 'Inactive' : a.sepdate ? 'Separated' : 'Active'
         valB = b.is_deleted ? 'Inactive' : b.sepdate ? 'Separated' : 'Active'
+      } else if (sortField === 'stamp') {
+        valA = a.stamp || ''
+        valB = b.stamp || ''
       }
 
       if (valA < valB) return sortAsc ? -1 : 1
@@ -268,6 +274,7 @@ export default function EmployeeManager({
       setSelectedTimeline({
         empNo: emp.empno,
         empName: `${emp.firstname} ${emp.lastname}`,
+        sepDate: emp.sepdate ?? null,
         records: res.data.timeline,
       })
     } else {
@@ -395,71 +402,57 @@ export default function EmployeeManager({
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider select-none">
             <tr>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('empno')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('empno')}>
+                <div className="flex items-center gap-1.5">
                   <span>Emp No</span>
-                  {sortField === 'empno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'empno'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('name')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('name')}>
+                <div className="flex items-center gap-1.5">
                   <span>Full Name</span>
-                  {sortField === 'name' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'name'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('gender')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('gender')}>
+                <div className="flex items-center gap-1.5">
                   <span>Gender</span>
-                  {sortField === 'gender' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'gender'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('birthdate')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('birthdate')}>
+                <div className="flex items-center gap-1.5">
                   <span>Birth Date</span>
-                  {sortField === 'birthdate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'birthdate'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('hiredate')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('hiredate')}>
+                <div className="flex items-center gap-1.5">
                   <span>Hire Date</span>
-                  {sortField === 'hiredate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'hiredate'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3">Sep Date</th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('status')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('sepdate')}>
+                <div className="flex items-center gap-1.5">
+                  <span>Sep Date</span>
+                  <SortChevron active={sortField === 'sepdate'} ascending={sortAsc} />
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
+                <div className="flex items-center gap-1.5">
                   <span>Status</span>
-                  {sortField === 'status' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'status'} ascending={sortAsc} />
                 </div>
               </th>
 
               {/* Audit Stamp Column (Admin & Superadmin Only §4 & §7) */}
               {isAdmin && (
-                <th className="p-3">Audit Stamp</th>
+                <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
+                  <div className="flex items-center gap-1.5">
+                    <span>Audit Stamp</span>
+                    <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
+                  </div>
+                </th>
               )}
 
               <th className="p-3 text-right">Actions</th>
@@ -871,32 +864,77 @@ export default function EmployeeManager({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {selectedTimeline.records.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3.5 border border-gray-200 dark:border-dark-border rounded-lg bg-gray-50/60 dark:bg-dark-bg/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-primary-green dark:text-leaf-green">
-                            {item.jobcode}
-                          </span>
-                          <span className="font-semibold text-charcoal-text dark:text-dark-text">
-                            {item.job?.jobdesc || 'Job Specification'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-muted-text flex items-center gap-2">
-                          <span>Dept: {item.deptcode} ({item.department?.deptname || 'Department'})</span>
-                          <span>•</span>
-                          <span>Effective: <strong>{item.effdate}</strong></span>
-                        </div>
-                      </div>
+                  {(() => {
+                    const statusMap = computeCareerPositionStatuses(
+                      selectedTimeline.records.map((r) => ({
+                        empno: selectedTimeline.empNo,
+                        effdate: r.effdate,
+                        jobcode: r.jobcode,
+                        is_deleted: r.is_deleted,
+                        sepdate: selectedTimeline.sepDate,
+                      }))
+                    )
+                    return selectedTimeline.records.map((item, idx) => {
+                      const posStatus =
+                        item.careerStatus ||
+                        statusMap.get(`${selectedTimeline.empNo}|${item.jobcode}|${item.effdate}`) ||
+                        'past'
+                      const isCurrent = posStatus === 'current'
+                      const isLatestSep = posStatus === 'latest_separated'
+                      return (
+                        <div
+                          key={idx}
+                          className={`p-3.5 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
+                            isCurrent
+                              ? 'border-primary-green bg-emerald-50/60 dark:bg-emerald-950/25 ring-1 ring-primary-green/30'
+                              : isLatestSep
+                              ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/20'
+                              : 'border-gray-200 dark:border-dark-border bg-gray-50/60 dark:bg-dark-bg/60'
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-bold text-primary-green dark:text-leaf-green">
+                                {item.jobcode}
+                              </span>
+                              <span className="font-semibold text-charcoal-text dark:text-dark-text">
+                                {item.job?.jobdesc || 'Job Specification'}
+                              </span>
+                              {posStatus === 'current' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-active">
+                                  ★ Current Role
+                                </span>
+                              )}
+                              {posStatus === 'latest_separated' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-pending">
+                                  Latest Held (Separated {selectedTimeline.sepDate})
+                                </span>
+                              )}
+                              {posStatus === 'scheduled' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                  Scheduled
+                                </span>
+                              )}
+                              {posStatus === 'past' && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text">
+                                  Past Role
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-muted-text flex items-center gap-2">
+                              <span>Dept: {item.deptcode} ({item.department?.deptname || 'Department'})</span>
+                              <span>•</span>
+                              <span>Effective: <strong>{item.effdate}</strong></span>
+                            </div>
+                          </div>
 
-                      <div className="font-mono font-bold text-xs bg-white dark:bg-dark-surface px-3 py-1 rounded border border-gray-200 dark:border-dark-border self-start sm:self-auto">
-                        Salary: {item.salary !== null ? `₱${Number(item.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '••••••'}
-                      </div>
-                    </div>
-                  ))}
+                          <div className="font-mono font-bold text-xs bg-white dark:bg-dark-surface px-3 py-1 rounded border border-gray-200 dark:border-dark-border self-start sm:self-auto">
+                            Salary: {item.salary !== null ? `₱${Number(item.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '••••••'}
+                          </div>
+                        </div>
+                      )
+                    })
+                  })()}
                 </div>
               )}
             </div>

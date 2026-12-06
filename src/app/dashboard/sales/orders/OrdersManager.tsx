@@ -22,9 +22,6 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
   AlertTriangle,
   CheckCircle2,
@@ -33,6 +30,7 @@ import {
   CreditCard,
   Check,
 } from 'lucide-react'
+import { SortChevron } from '@/components/SortChevron'
 
 interface Props {
   initialSales: any[]
@@ -495,55 +493,35 @@ export default function OrdersManager({
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider select-none">
             <tr>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('transno')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('transno')}>
+                <div className="flex items-center gap-1.5">
                   <span>Trans No</span>
-                  {sortField === 'transno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'transno'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('salesdate')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('salesdate')}>
+                <div className="flex items-center gap-1.5">
                   <span>Sales Date</span>
-                  {sortField === 'salesdate' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'salesdate'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('custno')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('custno')}>
+                <div className="flex items-center gap-1.5">
                   <span>Customer</span>
-                  {sortField === 'custno' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'custno'} ascending={sortAsc} />
                 </div>
               </th>
               <th className="p-3">Salesperson</th>
-              <th className="p-3 text-right cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('sale_total')}>
-                <div className="flex items-center justify-end gap-1">
+              <th className="p-3 text-right cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('sale_total')}>
+                <div className="flex items-center justify-end gap-1.5">
                   <span>Sale Total</span>
-                  {sortField === 'sale_total' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'sale_total'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('status')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
+                <div className="flex items-center gap-1.5">
                   <span>Status</span>
-                  {sortField === 'status' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'status'} ascending={sortAsc} />
                 </div>
               </th>
 
@@ -973,68 +951,48 @@ export default function OrdersManager({
                   <thead className="bg-[#FAF7F0] dark:bg-dark-bg uppercase text-muted-text font-semibold">
                     <tr>
                       <th
-                        className="p-2.5 cursor-pointer hover:text-charcoal-text dark:hover:text-dark-text"
+                        className="p-2.5 cursor-pointer hover:text-primary-green transition"
                         onClick={() => handleLineSort('prodcode')}
                       >
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <span>SKU</span>
-                          {lineSortField === 'prodcode' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
-                          )}
+                          <SortChevron active={lineSortField === 'prodcode'} ascending={lineSortAsc} />
                         </div>
                       </th>
                       <th
-                        className="p-2.5 cursor-pointer hover:text-charcoal-text dark:hover:text-dark-text"
+                        className="p-2.5 cursor-pointer hover:text-primary-green transition"
                         onClick={() => handleLineSort('description')}
                       >
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5">
                           <span>Description</span>
-                          {lineSortField === 'description' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
-                          )}
+                          <SortChevron active={lineSortField === 'description'} ascending={lineSortAsc} />
                         </div>
                       </th>
                       <th
-                        className="p-2.5 text-center cursor-pointer hover:text-charcoal-text dark:hover:text-dark-text"
+                        className="p-2.5 text-center cursor-pointer hover:text-primary-green transition"
                         onClick={() => handleLineSort('quantity')}
                       >
-                        <div className="flex items-center justify-center gap-1">
+                        <div className="flex items-center justify-center gap-1.5">
                           <span>Qty</span>
-                          {lineSortField === 'quantity' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
-                          )}
+                          <SortChevron active={lineSortField === 'quantity'} ascending={lineSortAsc} />
                         </div>
                       </th>
                       <th
-                        className="p-2.5 text-right cursor-pointer hover:text-charcoal-text dark:hover:text-dark-text"
+                        className="p-2.5 text-right cursor-pointer hover:text-primary-green transition"
                         onClick={() => handleLineSort('unitprice')}
                       >
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <span>Unit Price</span>
-                          {lineSortField === 'unitprice' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
-                          )}
+                          <SortChevron active={lineSortField === 'unitprice'} ascending={lineSortAsc} />
                         </div>
                       </th>
                       <th
-                        className="p-2.5 text-right cursor-pointer hover:text-charcoal-text dark:hover:text-dark-text"
+                        className="p-2.5 text-right cursor-pointer hover:text-primary-green transition"
                         onClick={() => handleLineSort('amount')}
                       >
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <span>Extended Amount</span>
-                          {lineSortField === 'amount' ? (
-                            lineSortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                          ) : (
-                            <ArrowUpDown className="w-3 h-3 opacity-40" />
-                          )}
+                          <SortChevron active={lineSortField === 'amount'} ascending={lineSortAsc} />
                         </div>
                       </th>
                       <th className="p-2.5 text-right">Actions</th>

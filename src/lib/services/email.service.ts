@@ -18,7 +18,7 @@ interface SendEmailParams {
 interface SendOtpParams {
   to: string
   otp: string
-  type: 'signup' | 'recovery'
+  type: 'signup' | 'recovery' | 'remove_password'
   name?: string
 }
 
@@ -33,6 +33,8 @@ function getSmtpTransporter() {
 
   let pass =
     process.env.APP_PASSWORD?.trim().replace(/^["']|["']$/g, '') ||
+    process.env.GOOGLE_APP_PASSWORD?.trim().replace(/^["']|["']$/g, '') ||
+    process.env.GMAIL_APP_PASSWORD?.trim().replace(/^["']|["']$/g, '') ||
     process.env.SMTP_PASS?.trim().replace(/^["']|["']$/g, '')
 
   // Fallback: If running in dev and server was not restarted after updating .env.local
@@ -41,11 +43,11 @@ function getSmtpTransporter() {
       const envPath = path.resolve(process.cwd(), '.env.local')
       if (fs.existsSync(envPath)) {
         const content = fs.readFileSync(envPath, 'utf8')
-        const passMatch = content.match(/^APP_PASSWORD\s*=\s*(.+)$/m)
+        const passMatch = content.match(/^(?:APP_PASSWORD|GOOGLE_APP_PASSWORD|GMAIL_APP_PASSWORD|SMTP_PASS)\s*=\s*(.+)$/m)
         if (passMatch) {
           pass = passMatch[1].trim().replace(/^["']|["']$/g, '')
         }
-        const userMatch = content.match(/^(?:SMTP_USER|GMAIL_USER)\s*=\s*(.+)$/m)
+        const userMatch = content.match(/^(?:SMTP_USER|GMAIL_USER|GOOGLE_SMTP_USER)\s*=\s*(.+)$/m)
         if (userMatch) {
           user = userMatch[1].trim().replace(/^["']|["']$/g, '')
         }
@@ -59,7 +61,7 @@ function getSmtpTransporter() {
 
   if (!pass) {
     const errorMsg =
-      'APP_PASSWORD is not configured in environment variables or .env.local. Please ensure your Google App Password is set.'
+      'APP_PASSWORD is not configured in environment variables (Vercel Env Vars or local .env.local). Please configure your 16-character Google App Password.'
     console.error('[EmailService]', errorMsg)
     throw new Error(errorMsg)
   }
@@ -116,9 +118,16 @@ export async function sendOtpEmail({ to, otp, type, name }: SendOtpParams): Prom
   error?: string
 }> {
   const isSignup = type === 'signup'
-  const actionTitle = isSignup ? 'Verify Your Account Email' : 'Reset Your Password'
+  const isRemovePw = type === 'remove_password'
+  const actionTitle = isSignup
+    ? 'Verify Your Account Email'
+    : isRemovePw
+    ? 'Verify Password Removal'
+    : 'Reset Your Password'
   const actionLead = isSignup
     ? 'Thank you for registering for the Hope, Inc. ERP portal. Please use the one-time verification code below to confirm your email and submit your account for administrator approval.'
+    : isRemovePw
+    ? 'We received a request to remove the password credential from your Hope, Inc. ERP account (leaving Google OAuth as your sign-in method). Enter the 6-digit verification code below to confirm.'
     : 'We received a request to reset the password for your Hope, Inc. ERP account. Please enter the one-time verification code below to proceed.'
 
   const html = `
@@ -169,7 +178,7 @@ export async function sendOtpEmail({ to, otp, type, name }: SendOtpParams): Prom
 
   return sendEmail({
     to,
-    subject: `Hope, Inc. ERP — ${otp} is your ${isSignup ? 'verification' : 'reset'} code`,
+    subject: `Hope, Inc. ERP — ${otp} is your ${isSignup ? 'verification' : isRemovePw ? 'password removal' : 'reset'} code`,
     html,
     text,
   })

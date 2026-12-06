@@ -22,6 +22,7 @@ import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { sendOtpEmail } from '@/lib/services/email.service'
+import { resolveOriginFromHeaders } from '@/lib/utils/origin'
 import {
   generateNumericOtp,
   encodePendingRegistration,
@@ -30,6 +31,8 @@ import {
   decodePendingReset,
   encodeResetVerified,
   decodeResetVerified,
+  encodePendingPasswordRemoval,
+  decodePendingPasswordRemoval,
 } from '@/lib/services/otp.service'
 import {
   loginSchema,
@@ -61,7 +64,7 @@ import {
 
 async function getOrigin() {
   const headersList = await headers()
-  return headersList.get('origin') || process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
+  return resolveOriginFromHeaders(headersList)
 }
 
 // ============================================================================
@@ -230,27 +233,25 @@ export async function verifyOtpCodeAction(raw: {
     // --- OTP CONFIRMED: Provision Account in Supabase ---
     const supabase = await createClient()
 
-    const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
-      email: pending.email,
-      password: pending.password,
-      options: {
-        data: {
-          firstname: pending.firstName,
-          lastname: pending.lastName,
-          first_name: pending.firstName,
-          last_name: pending.lastName,
-        },
-      },
-    })
+    if (pending.mode === 'google_signup' && pending.idToken) {
+      const { data: idSignInData, error: idSignInError } = await supabase.auth.signInWithIdToken({
+        provider: 'google',
+        token: pending.idToken,
+        nonce: pending.nonce,
+      })
 
-    if (signUpError) {
-      return { success: false, error: signUpError.message }
-    }
+      if (idSignInError || !idSignInData.user) {
+        return {
+          success: false,
+          error:
+            idSignInError?.message ||
+            'Google verification token expired. Please restart Google sign-up.',
+        }
+      }
 
-    if (signUpData.user) {
       await supabase.from('app_user').upsert(
         {
-          id: signUpData.user.id,
+          id: idSignInData.user.id,
           email: pending.email,
           firstname: pending.firstName,
           lastname: pending.lastName,
@@ -260,8 +261,49 @@ export async function verifyOtpCodeAction(raw: {
         { onConflict: 'id' }
       )
 
-      // Ensure session is signed out until approved by admin
+      // Sign out so user proceeds cleanly through Login as an initial pending user
       await supabase.auth.signOut()
+    } else {
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: pending.email,
+        password: pending.password,
+        options: {
+          data: {
+            firstname: pending.firstName,
+            lastname: pending.lastName,
+            first_name: pending.firstName,
+            last_name: pending.lastName,
+          },
+        },
+      })
+
+      if (signUpError) {
+        return { success: false, error: signUpError.message }
+      }
+
+      if (signUpData.user?.identities && signUpData.user.identities.length === 0) {
+        return {
+          success: false,
+          error: 'An account with this email already exists. Please sign in instead.',
+        }
+      }
+
+      if (signUpData.user) {
+        await supabase.from('app_user').upsert(
+          {
+            id: signUpData.user.id,
+            email: pending.email,
+            firstname: pending.firstName,
+            lastname: pending.lastName,
+            role: 'user',
+            status: 'pending',
+          },
+          { onConflict: 'id' }
+        )
+
+        // Ensure session is signed out until approved by admin
+        await supabase.auth.signOut()
+      }
     }
 
     // Clean up temporary registration cookie
@@ -487,6 +529,17 @@ export async function getSessionAction() {
  * mode = 'register' (Path B of Register: error if already exists)
  */
 export async function signInWithGoogleAction(mode: 'login' | 'register' = 'login') {
+  const clientId =
+    process.env.CLIENT_ID?.trim() || process.env.GOOGLE_CLIENT_ID?.trim()
+  const clientSecret =
+    process.env.CLIENT_SECRET?.trim() || process.env.GOOGLE_CLIENT_SECRET?.trim()
+
+  // Prefer direct Google OAuth route so Google displays the app's own website domain
+  // instead of <project>.supabase.co, and strictly gates registration through Nodemailer OTP.
+  if (clientId && clientSecret) {
+    redirect(`/api/auth/google?flow=${mode}`)
+  }
+
   let redirectUrl: string | null = null
   try {
     const origin = await getOrigin()
@@ -691,6 +744,8 @@ export async function updatePasswordAction(newPassword: string) {
       }
 
       cookieStore.delete('hope_reset_verified')
+      // Sign out any existing session so redirecting to /auth/login is not bounced by middleware
+      await supabase.auth.signOut()
       return { success: true }
     }
 
@@ -806,9 +861,73 @@ export async function updateCurrentUserPasswordAction(formData: {
 }
 
 /**
- * Remove account password for users who have an active Google OAuth provider attached.
+ * Step 1 of OTP-verified password removal (Settings):
+ * Dispatches a 6-digit OTP via Nodemailer to the signed-in user's email.
  */
-export async function removePasswordAction() {
+export async function requestRemovePasswordOtpAction() {
+  try {
+    const ctx = await getCurrentAuthUserContext()
+    if (!ctx?.user?.email) {
+      return { success: false, error: 'User is not authenticated.' }
+    }
+    if (!ctx.hasGoogleOAuth) {
+      return {
+        success: false,
+        error: 'Cannot remove password: Account does not have Google OAuth linked.',
+      }
+    }
+
+    const otp = generateNumericOtp()
+    const emailRes = await sendOtpEmail({
+      to: ctx.user.email,
+      otp,
+      type: 'remove_password',
+      name: ctx.profile?.firstname ?? undefined,
+    })
+
+    if (!emailRes.success) {
+      return {
+        success: false,
+        error: `Failed to deliver verification code: ${emailRes.error}`,
+      }
+    }
+
+    const token = encodePendingPasswordRemoval({
+      userId: ctx.user.id,
+      email: ctx.user.email.trim().toLowerCase(),
+      otp,
+      expiresAt: Date.now() + 10 * 60 * 1000,
+    })
+
+    const cookieStore = await cookies()
+    cookieStore.set('hope_pending_pw_remove', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 600,
+      path: '/',
+    })
+
+    return {
+      success: true,
+      message: `A 6-digit verification code has been sent to ${ctx.user.email}.`,
+    }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Failed to send verification code.'
+    return { success: false, error: message }
+  }
+}
+
+/**
+ * Step 2 of OTP-verified password removal (Settings):
+ * Verifies the 6-digit OTP before calling remove_user_password RPC.
+ */
+export async function confirmRemovePasswordWithOtpAction(otp: string) {
+  const cleanOtp = (otp || '').trim()
+  if (!/^\d{6}$/.test(cleanOtp)) {
+    return { success: false, error: 'Please enter the 6-digit numeric OTP code.' }
+  }
+
   try {
     const supabase = await createClient()
     const {
@@ -819,6 +938,28 @@ export async function removePasswordAction() {
       return { success: false, error: 'User is not authenticated.' }
     }
 
+    const cookieStore = await cookies()
+    const token = cookieStore.get('hope_pending_pw_remove')?.value
+    if (!token) {
+      return {
+        success: false,
+        error: 'No active password removal OTP request found or code expired. Please request a new code.',
+      }
+    }
+
+    const pending = decodePendingPasswordRemoval(token)
+    if (!pending || pending.userId !== user.id) {
+      return { success: false, error: 'Invalid password removal verification session.' }
+    }
+
+    if (Date.now() > pending.expiresAt) {
+      return { success: false, error: 'OTP code expired. Please request a new code.' }
+    }
+
+    if (pending.otp !== cleanOtp) {
+      return { success: false, error: 'Invalid 6-digit OTP code. Please check and try again.' }
+    }
+
     const { error } = await supabase.rpc('remove_user_password', {
       p_user_id: user.id,
     })
@@ -827,6 +968,7 @@ export async function removePasswordAction() {
       return { success: false, error: error.message }
     }
 
+    cookieStore.delete('hope_pending_pw_remove')
     revalidatePath('/dashboard/settings')
     revalidatePath('/dashboard')
 
@@ -837,5 +979,15 @@ export async function removePasswordAction() {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to remove password.'
     return { success: false, error: message }
+  }
+}
+
+/**
+ * Legacy/direct remove password (kept for compatibility, requires OTP in UI).
+ */
+export async function removePasswordAction() {
+  return {
+    success: false,
+    error: 'OTP verification is required before removing your account password.',
   }
 }

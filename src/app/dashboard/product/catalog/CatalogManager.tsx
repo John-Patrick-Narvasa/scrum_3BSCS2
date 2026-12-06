@@ -18,15 +18,13 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   X,
   AlertTriangle,
   CheckCircle2,
   AlertCircle,
   Calendar,
 } from 'lucide-react'
+import { SortChevron } from '@/components/SortChevron'
 
 type ProductUnit = 'pc' | 'ea' | 'mtr' | 'pkg' | 'ltr'
 const UNITS: ProductUnit[] = ['pc', 'ea', 'mtr', 'pkg', 'ltr']
@@ -50,7 +48,7 @@ interface Props {
   initialStatus: 'Active' | 'Inactive' | 'All'
 }
 
-type SortField = 'prodcode' | 'description' | 'unit' | 'currentPrice' | 'status'
+type SortField = 'prodcode' | 'description' | 'unit' | 'currentPrice' | 'status' | 'stamp'
 
 export default function CatalogManager({
   initialProducts,
@@ -135,6 +133,9 @@ export default function CatalogManager({
       } else if (sortField === 'status') {
         valA = a.is_deleted ? 'Inactive' : 'Active'
         valB = b.is_deleted ? 'Inactive' : 'Active'
+      } else if (sortField === 'stamp') {
+        valA = a.stamp || ''
+        valB = b.stamp || ''
       }
 
       if (valA < valB) return sortAsc ? -1 : 1
@@ -391,60 +392,45 @@ export default function CatalogManager({
         <table className="w-full text-xs text-left">
           <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider select-none">
             <tr>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('prodcode')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('prodcode')}>
+                <div className="flex items-center gap-1.5">
                   <span>Product Code</span>
-                  {sortField === 'prodcode' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'prodcode'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('description')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('description')}>
+                <div className="flex items-center gap-1.5">
                   <span>Description</span>
-                  {sortField === 'description' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'description'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('unit')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('unit')}>
+                <div className="flex items-center gap-1.5">
                   <span>Unit</span>
-                  {sortField === 'unit' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'unit'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('currentPrice')}>
-                <div className="flex items-center gap-1">
+              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('currentPrice')}>
+                <div className="flex items-center gap-1.5">
                   <span>Current Price</span>
-                  {sortField === 'currentPrice' ? (
-                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                  ) : (
-                    <ArrowUpDown className="w-3 h-3 opacity-40" />
-                  )}
+                  <SortChevron active={sortField === 'currentPrice'} ascending={sortAsc} />
                 </div>
               </th>
 
               {canSeeStamp && (
                 <>
-                  <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('status')}>
-                    <div className="flex items-center gap-1">
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
+                    <div className="flex items-center gap-1.5">
                       <span>Status</span>
-                      {sortField === 'status' ? (
-                        sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                      ) : (
-                        <ArrowUpDown className="w-3 h-3 opacity-40" />
-                      )}
+                      <SortChevron active={sortField === 'status'} ascending={sortAsc} />
                     </div>
                   </th>
-                  <th className="p-3">Audit Stamp</th>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Audit Stamp</span>
+                      <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
+                    </div>
+                  </th>
                 </>
               )}
 

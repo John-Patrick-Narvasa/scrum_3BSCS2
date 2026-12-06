@@ -92,7 +92,7 @@ export async function getTopCustomersReport(rawFilter?: Partial<DateRangeTopNFil
     const existing = customerAgg.get(s.custno) ?? {
       custno: s.custno,
       custname: cust?.custname ?? 'Unknown',
-      payterms: cust?.payterms ?? '-',
+      payterms: cust?.payterm ?? '-',
       orderCount: 0,
       totalSalesVolume: 0,
       totalPaid: 0,

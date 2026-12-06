@@ -12,7 +12,7 @@ export default async function AdminRightsPage() {
     getUsersList(),
     supabase.from('right_catalog').select('*').order('module_code').order('right_code'),
     supabase.from('user_right').select('user_id, right_code'),
-    role === 'superadmin' ? getAuditLogs({ limit: 50 }) : Promise.resolve(null),
+    role === 'superadmin' ? getAuditLogs({ limit: 200 }) : Promise.resolve(null),
   ])
 
   const userRightsMap: Record<string, string[]> = {}

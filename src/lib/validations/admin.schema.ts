@@ -41,12 +41,12 @@ export const setUserRightsSchema = z.object({
 // Audit Log Query Schema (table?, action?, executedBy?, dateFrom?, dateTo?, cursor, limit)
 export const auditLogQuerySchema = z.object({
   table: z.string().optional(),
-  action: z.enum(['INSERT', 'UPDATE', 'DELETE', 'RESTORE']).optional(),
+  action: z.enum(['ADD', 'EDIT', 'INSERT', 'UPDATE', 'DELETE', 'RESTORE']).optional(),
   executedBy: z.string().optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   cursor: z.string().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(200).default(25),
 })
 
 export const applyUserPresetSchema = z.object({

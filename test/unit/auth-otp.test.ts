@@ -8,7 +8,12 @@ import {
   decodePendingReset,
   encodeResetVerified,
   decodeResetVerified,
+  encodeGoogleOAuthState,
+  decodeGoogleOAuthState,
+  encodePendingPasswordRemoval,
+  decodePendingPasswordRemoval,
 } from '@/lib/services/otp.service'
+import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
 
 describe('Password Recommendation & Strength Validation', () => {
   it('identifies weak passwords lacking length', () => {
@@ -110,5 +115,62 @@ describe('OTP & Pending Registration Security Service', () => {
     const token = encodeResetVerified('user@hope.com')
     const decoded = decodeResetVerified(token)
     expect(decoded?.email).toBe('user@hope.com')
+  })
+
+  it('encodes and decodes Google OAuth state and google_signup pending registration', () => {
+    const stateToken = encodeGoogleOAuthState({
+      state: 'abc123state',
+      flow: 'register',
+      nonce: 'noncexyz',
+      expiresAt: Date.now() + 600000,
+    })
+    const decodedState = decodeGoogleOAuthState(stateToken)
+    expect(decodedState?.flow).toBe('register')
+    expect(decodedState?.nonce).toBe('noncexyz')
+
+    const regToken = encodePendingRegistration({
+      mode: 'google_signup',
+      email: 'google.user@gmail.com',
+      firstName: 'Google',
+      lastName: 'User',
+      idToken: 'header.payload.sig',
+      nonce: 'noncexyz',
+      otp: '112233',
+      expiresAt: Date.now() + 600000,
+    })
+    const decodedReg = decodePendingRegistration(regToken)
+    expect(decodedReg?.mode).toBe('google_signup')
+    expect(decodedReg?.idToken).toBe('header.payload.sig')
+    expect(decodedReg?.otp).toBe('112233')
+  })
+
+  it('encodes and decodes password removal OTP tokens', () => {
+    const token = encodePendingPasswordRemoval({
+      userId: '11111111-1111-1111-1111-111111111111',
+      email: 'user@gmail.com',
+      otp: '445566',
+      expiresAt: Date.now() + 600000,
+    })
+    const decoded = decodePendingPasswordRemoval(token)
+    expect(decoded?.otp).toBe('445566')
+    expect(decoded?.email).toBe('user@gmail.com')
+  })
+})
+
+describe('Job History Current vs Separated Role Status', () => {
+  it('marks latest active role <= today as current when sepdate is null, and latest_separated when separated', () => {
+    const records = [
+      { empno: 'E0001', jobcode: 'DEV', effdate: '2024-01-01', is_deleted: false, sepdate: null },
+      { empno: 'E0001', jobcode: 'SR', effdate: '2025-06-01', is_deleted: false, sepdate: null },
+      { empno: 'E0002', jobcode: 'ACC', effdate: '2023-03-01', is_deleted: false, sepdate: '2025-02-01' },
+      { empno: 'E0002', jobcode: 'MGR', effdate: '2024-05-01', is_deleted: false, sepdate: '2025-02-01' },
+      { empno: 'E0001', jobcode: 'VP', effdate: '2099-01-01', is_deleted: false, sepdate: null },
+    ]
+    const map = computeCareerPositionStatuses(records, records, '2026-12-06')
+    expect(map.get('E0001|DEV|2024-01-01')).toBe('past')
+    expect(map.get('E0001|SR|2025-06-01')).toBe('current')
+    expect(map.get('E0001|VP|2099-01-01')).toBe('scheduled')
+    expect(map.get('E0002|ACC|2023-03-01')).toBe('past')
+    expect(map.get('E0002|MGR|2024-05-01')).toBe('latest_separated')
   })
 })

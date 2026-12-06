@@ -3,6 +3,7 @@
 // ==========================================
 import { createClient } from '@/lib/supabase/server'
 import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
 import {
   HrListQueryInput,
   CreateDepartmentInput,
@@ -363,7 +364,7 @@ export async function getEmployeeJobHistory(rawQuery?: Partial<JobHistoryQueryIn
     .select(
       `
       *,
-      employee:empno (empno, firstname, lastname),
+      employee:empno (empno, firstname, lastname, sepdate, is_deleted),
       job:jobcode (jobcode, jobdesc),
       department:deptcode (deptcode, deptname)
     `,
@@ -381,11 +382,59 @@ export async function getEmployeeJobHistory(rawQuery?: Partial<JobHistoryQueryIn
   const { data, error, count } = await query
   if (error) throw new Error(error.message)
 
+  const rows = data ?? []
+  const empNos = Array.from(new Set(rows.map((r) => r.empno)))
+
+  // Fetch active jobhistory rows for these employees so Current / Latest (Separated) is accurate even under filters
+  let refRows: Array<{
+    empno: string
+    effdate: string
+    jobcode: string
+    is_deleted?: boolean | null
+    sepdate?: string | null
+  }> = []
+
+  if (empNos.length > 0) {
+    const { data: activeRefs } = await supabase
+      .from('jobhistory')
+      .select('empno, effdate, jobcode, is_deleted, employee:empno(sepdate)')
+      .in('empno', empNos)
+      .eq('is_deleted', false)
+
+    refRows = (activeRefs ?? []).map((r: any) => {
+      const empObj = Array.isArray(r.employee) ? r.employee[0] : r.employee
+      return {
+        empno: r.empno,
+        effdate: r.effdate,
+        jobcode: r.jobcode,
+        is_deleted: r.is_deleted,
+        sepdate: empObj?.sepdate ?? null,
+      }
+    })
+  }
+
+  const normalizedInputs = rows.map((row: any) => {
+    const empObj = Array.isArray(row.employee) ? row.employee[0] : row.employee
+    return {
+      empno: row.empno,
+      effdate: row.effdate,
+      jobcode: row.jobcode,
+      is_deleted: row.is_deleted,
+      sepdate: empObj?.sepdate ?? null,
+    }
+  })
+
+  const statusMap = computeCareerPositionStatuses(normalizedInputs, refRows)
+
   // Mask salary unless caller holds JHIST_VIEW or is Admin/Superadmin
-  const records = (data ?? []).map((row) => ({
-    ...row,
-    salary: canViewSensitive ? row.salary : null,
-  }))
+  const records = rows.map((row: any) => {
+    const key = `${row.empno}|${row.jobcode}|${row.effdate}`
+    return {
+      ...row,
+      salary: canViewSensitive ? row.salary : null,
+      careerStatus: statusMap.get(key) ?? (row.is_deleted ? 'inactive' : 'past'),
+    }
+  })
 
   return {
     records,
