@@ -1,0 +1,677 @@
+'use client'
+
+import { useState, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  createCustomerAction,
+  updateCustomerAction,
+  deleteCustomerAction,
+  restoreCustomerAction,
+} from '@/lib/actions/customer.actions'
+import { Database } from '@/types/database.types'
+import {
+  Users,
+  Plus,
+  Search,
+  Check,
+  X,
+  RotateCcw,
+  Pencil,
+  Trash2,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  AlertTriangle,
+  CheckCircle2,
+  AlertCircle,
+} from 'lucide-react'
+
+type CustomerRow = Database['public']['Tables']['customer']['Row']
+
+interface Props {
+  initialCustomers: CustomerRow[]
+  total: number
+  role: string
+  rights: string[]
+  initialQuery: string
+  initialStatus: 'Active' | 'Inactive' | 'All'
+}
+
+type SortField = 'custno' | 'custname' | 'address' | 'payterm' | 'status'
+
+export default function CustomerManager({
+  initialCustomers,
+  total,
+  role,
+  rights,
+  initialQuery,
+  initialStatus,
+}: Props) {
+  const router = useRouter()
+  const isAdmin = role === 'admin' || role === 'superadmin'
+  const canSeeStamp = isAdmin
+  const canAdd = isAdmin || rights.includes('CUST_ADD')
+  const canEdit = isAdmin || rights.includes('CUST_EDIT')
+  const canDel = isAdmin || rights.includes('CUST_DEL')
+
+  const [q, setQ] = useState(initialQuery)
+  const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
+  const [feedback, setFeedback] = useState<{
+    type: 'ok' | 'err'
+    text: string
+    details?: string[]
+  } | null>(null)
+  const [showDetails, setShowDetails] = useState(false)
+
+  // Modals
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [deleteConfirmCust, setDeleteConfirmCust] = useState<CustomerRow | null>(null)
+  const [editingCust, setEditingCust] = useState<CustomerRow | null>(null)
+
+  // Forms
+  const [newCustomer, setNewCustomer] = useState({
+    custName: '',
+    address: '',
+    payTerms: 'COD' as 'COD' | '30D' | '45D',
+  })
+
+  const [editForm, setEditForm] = useState({
+    custName: '',
+    address: '',
+    payTerms: 'COD' as 'COD' | '30D' | '45D',
+  })
+
+  // Sorting
+  const [sortField, setSortField] = useState<SortField>('custno')
+  const [sortAsc, setSortAsc] = useState(true)
+
+  function handleSort(field: SortField) {
+    if (sortField === field) {
+      setSortAsc(!sortAsc)
+    } else {
+      setSortField(field)
+      setSortAsc(true)
+    }
+  }
+
+  const sortedCustomers = useMemo(() => {
+    return [...initialCustomers].sort((a, b) => {
+      let valA: string = ''
+      let valB: string = ''
+
+      if (sortField === 'custno') {
+        valA = a.custno
+        valB = b.custno
+      } else if (sortField === 'custname') {
+        valA = (a.custname || '').toLowerCase()
+        valB = (b.custname || '').toLowerCase()
+      } else if (sortField === 'address') {
+        valA = (a.address || '').toLowerCase()
+        valB = (b.address || '').toLowerCase()
+      } else if (sortField === 'payterm') {
+        valA = a.payterm || ''
+        valB = b.payterm || ''
+      } else if (sortField === 'status') {
+        valA = a.is_deleted ? 'Inactive' : 'Active'
+        valB = b.is_deleted ? 'Inactive' : 'Active'
+      }
+
+      if (valA < valB) return sortAsc ? -1 : 1
+      if (valA > valB) return sortAsc ? 1 : -1
+      return 0
+    })
+  }, [initialCustomers, sortField, sortAsc])
+
+  function handleFilter(e: React.FormEvent) {
+    e.preventDefault()
+    const params = new URLSearchParams()
+    if (q) params.set('q', q)
+    if (isAdmin && status) params.set('status', status)
+    router.push(`/dashboard/customer?${params.toString()}`)
+  }
+
+  async function handleCreate(e: React.FormEvent) {
+    e.preventDefault()
+    setFeedback(null)
+    const res = await createCustomerAction(newCustomer)
+    if (res.success) {
+      setFeedback({ type: 'ok', text: res.message! })
+      setNewCustomer({ custName: '', address: '', payTerms: 'COD' })
+      setIsAddModalOpen(false)
+      router.refresh()
+    } else {
+      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+    }
+  }
+
+  function startEdit(c: CustomerRow) {
+    setEditingCust(c)
+    setEditForm({
+      custName: c.custname ?? '',
+      address: c.address ?? '',
+      payTerms: (c.payterm as 'COD' | '30D' | '45D') || 'COD',
+    })
+  }
+
+  async function handleUpdate(e: React.FormEvent) {
+    e.preventDefault()
+    if (!editingCust) return
+    setFeedback(null)
+    const res = await updateCustomerAction({ custNo: editingCust.custno, ...editForm })
+    if (res.success) {
+      setFeedback({ type: 'ok', text: res.message! })
+      setEditingCust(null)
+      router.refresh()
+    } else {
+      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteConfirmCust) return
+    const custNo = deleteConfirmCust.custno
+    setFeedback(null)
+    setShowDetails(false)
+
+    const res = await deleteCustomerAction({ custNo })
+    setDeleteConfirmCust(null)
+
+    if (res.success) {
+      setFeedback({ type: 'ok', text: res.message! })
+      router.refresh()
+    } else {
+      const errText = res.error || 'Delete failed'
+      const details: string[] = []
+      if (errText.toLowerCase().includes('sales') || errText.toLowerCase().includes('child') || errText.toLowerCase().includes('foreign')) {
+        details.push('Active sales order records associated with this customer.')
+        details.push('Active receivable open balances pending settlement.')
+      }
+      setFeedback({
+        type: 'err',
+        text: errText,
+        details: details.length > 0 ? details : undefined,
+      })
+    }
+  }
+
+  async function handleRestore(custNo: string) {
+    setFeedback(null)
+    const res = await restoreCustomerAction({ custNo })
+    setFeedback(
+      res.success
+        ? { type: 'ok', text: res.message! }
+        : { type: 'err', text: res.error || 'Restore failed' }
+    )
+    if (res.success) router.refresh()
+  }
+
+  return (
+    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
+      {/* Page Header */}
+      <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-5 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <Users className="w-5 h-5 text-primary-green dark:text-leaf-green" />
+            <h1 className="text-xl sm:text-2xl font-bold text-charcoal-text dark:text-dark-text tracking-tight">
+              Customer Directory
+            </h1>
+          </div>
+          <p className="text-xs text-muted-text dark:text-dark-muted mt-1">
+            Role: <span className="font-mono font-semibold text-primary-green dark:text-leaf-green">{role}</span> • Total Registered: {total}
+          </p>
+        </div>
+
+        {canAdd && (
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white text-xs font-bold rounded-lg transition shadow-sm inline-flex items-center gap-1.5 self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Customer</span>
+          </button>
+        )}
+      </div>
+
+      {/* Feedback Alert with Read More details */}
+      {feedback && (
+        <div
+          role="alert"
+          className={`p-3.5 rounded-lg text-xs border flex flex-col gap-2 transition ${
+            feedback.type === 'ok'
+              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
+              : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              {feedback.type === 'ok' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
+              )}
+              <span className="font-semibold">{feedback.text}</span>
+            </div>
+            {feedback.details && (
+              <button
+                type="button"
+                onClick={() => setShowDetails(!showDetails)}
+                className="underline font-bold text-xs hover:opacity-80"
+              >
+                {showDetails ? 'Hide details' : 'Read more'}
+              </button>
+            )}
+          </div>
+          {showDetails && feedback.details && (
+            <div className="pl-6 pt-1 space-y-1 text-[11px] border-t border-maroon/20 mt-1">
+              <span className="font-bold">Related blocking constraints:</span>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {feedback.details.map((d, i) => (
+                  <li key={i}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Search & Status Filter Bar with Add Button Beside */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-dark-surface p-3.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-card">
+        <form onSubmit={handleFilter} className="flex flex-1 flex-wrap gap-2 items-center">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              placeholder="Search Cust No, Name, or Address..."
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="w-full pl-9 pr-3 py-1.5 text-xs rounded border border-gray-300 dark:border-dark-border bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
+            />
+          </div>
+
+          {isAdmin && (
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as 'Active' | 'Inactive' | 'All')}
+              className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          )}
+
+          <button
+            type="submit"
+            className="px-4 py-1.5 bg-primary-green text-white text-xs font-semibold rounded hover:bg-primary-hover transition shadow-sm"
+          >
+            Filter
+          </button>
+        </form>
+
+        {canAdd && (
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-3 py-1.5 bg-banana-gold text-charcoal-text text-xs font-bold rounded hover:bg-banana-hover transition shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Customer</span>
+          </button>
+        )}
+      </div>
+
+      {/* Customer Table with Clickable Sorting */}
+      <div className="overflow-x-auto border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card">
+        <table className="w-full text-xs text-left">
+          <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border uppercase text-muted-text dark:text-dark-muted font-semibold tracking-wider select-none">
+            <tr>
+              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('custno')}>
+                <div className="flex items-center gap-1">
+                  <span>Cust No</span>
+                  {sortField === 'custno' ? (
+                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('custname')}>
+                <div className="flex items-center gap-1">
+                  <span>Customer Name</span>
+                  {sortField === 'custname' ? (
+                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('address')}>
+                <div className="flex items-center gap-1">
+                  <span>Address</span>
+                  {sortField === 'address' ? (
+                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                  )}
+                </div>
+              </th>
+              <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('payterm')}>
+                <div className="flex items-center gap-1">
+                  <span>Terms</span>
+                  {sortField === 'payterm' ? (
+                    sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                  ) : (
+                    <ArrowUpDown className="w-3 h-3 opacity-40" />
+                  )}
+                </div>
+              </th>
+
+              {canSeeStamp && (
+                <>
+                  <th className="p-3 cursor-pointer hover:text-charcoal-text" onClick={() => handleSort('status')}>
+                    <div className="flex items-center gap-1">
+                      <span>Status</span>
+                      {sortField === 'status' ? (
+                        sortAsc ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                      ) : (
+                        <ArrowUpDown className="w-3 h-3 opacity-40" />
+                      )}
+                    </div>
+                  </th>
+                  <th className="p-3">Audit Stamp</th>
+                </>
+              )}
+
+              <th className="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
+            {sortedCustomers.length === 0 ? (
+              <tr>
+                <td colSpan={canSeeStamp ? 7 : 5} className="p-6 text-center text-gray-400">
+                  No customer records found.
+                </td>
+              </tr>
+            ) : (
+              sortedCustomers.map((c) => {
+                const isDeleted = c.is_deleted
+
+                return (
+                  <tr
+                    key={c.custno}
+                    className={`transition ${
+                      isDeleted
+                        ? 'bg-rose-50/40 dark:bg-rose-950/10 text-gray-500'
+                        : 'hover:bg-gray-50/80 dark:hover:bg-dark-border/40'
+                    }`}
+                  >
+                    <td className="p-3 font-mono font-bold text-charcoal-text dark:text-dark-text">
+                      {c.custno}
+                    </td>
+                    <td className="p-3 font-semibold text-charcoal-text dark:text-dark-text">
+                      {c.custname}
+                    </td>
+                    <td className="p-3">{c.address || '-'}</td>
+                    <td className="p-3 font-mono font-semibold">
+                      <span className="px-2 py-0.5 rounded bg-gray-100 dark:bg-dark-border text-gray-700 dark:text-gray-300">
+                        {c.payterm || 'COD'}
+                      </span>
+                    </td>
+
+                    {canSeeStamp && (
+                      <>
+                        <td className="p-3">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              c.is_deleted ? 'badge-inactive' : 'badge-active'
+                            }`}
+                          >
+                            {c.is_deleted ? 'Inactive' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={c.stamp || ''}>
+                          {c.stamp || '-'}
+                        </td>
+                      </>
+                    )}
+
+                    <td className="p-3 text-right space-x-1.5 whitespace-nowrap">
+                      {canEdit && !isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => startEdit(c)}
+                          className="p-1.5 text-leaf-green hover:text-emerald-800 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded transition"
+                          title="Edit Customer"
+                          aria-label="Edit Customer"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+
+                      {canDel && !isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirmCust(c)}
+                          className="p-1.5 text-maroon hover:text-red-800 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
+                          title="Soft Delete Customer"
+                          aria-label="Delete Customer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+
+                      {isAdmin && isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => handleRestore(c.custno)}
+                          className="p-1.5 text-banana-gold hover:text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded transition"
+                          title="Restore Customer"
+                          aria-label="Restore Customer"
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* MODAL 1: Create Customer Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text flex items-center gap-2">
+                <Plus className="w-5 h-5 text-primary-green" />
+                <span>Add New Customer Record</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Customer Full Name</label>
+                <input
+                  placeholder="e.g. Acme Corporation"
+                  value={newCustomer.custName}
+                  onChange={(e) => setNewCustomer({ ...newCustomer, custName: e.target.value })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Billing Address</label>
+                <textarea
+                  placeholder="e.g. 123 Industrial Way, Sector 4"
+                  value={newCustomer.address}
+                  onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                  rows={2}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Payment Terms</label>
+                <select
+                  value={newCustomer.payTerms}
+                  onChange={(e) => setNewCustomer({ ...newCustomer, payTerms: e.target.value as any })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                >
+                  <option value="COD">COD — Cash on Delivery</option>
+                  <option value="30D">30D — Net 30 Days</option>
+                  <option value="45D">45D — Net 45 Days</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                >
+                  Create Customer
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Edit Customer Modal */}
+      {editingCust && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text flex items-center gap-2">
+                <Pencil className="w-5 h-5 text-leaf-green" />
+                <span>Edit Customer: {editingCust.custno}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditingCust(null)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdate} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Customer Full Name</label>
+                <input
+                  value={editForm.custName}
+                  onChange={(e) => setEditForm({ ...editForm, custName: e.target.value })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Billing Address</label>
+                <textarea
+                  value={editForm.address}
+                  onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                  rows={2}
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Payment Terms</label>
+                <select
+                  value={editForm.payTerms}
+                  onChange={(e) => setEditForm({ ...editForm, payTerms: e.target.value as any })}
+                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+                >
+                  <option value="COD">COD — Cash on Delivery</option>
+                  <option value="30D">30D — Net 30 Days</option>
+                  <option value="45D">45D — Net 45 Days</option>
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setEditingCust(null)}
+                  className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Dedicated Soft Delete Confirmation Modal */}
+      {deleteConfirmCust && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
+          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950/40 text-maroon flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-6 h-6 text-maroon" />
+            </div>
+
+            <div className="text-center space-y-1">
+              <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
+                Confirm Customer Soft Deletion
+              </h2>
+              <p className="text-xs text-muted-text dark:text-dark-muted">
+                Are you sure you want to soft delete customer{' '}
+                <strong className="font-mono text-charcoal-text dark:text-dark-text">
+                  {deleteConfirmCust.custno}
+                </strong>{' '}
+                ({deleteConfirmCust.custname})?
+              </p>
+            </div>
+
+            <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-maroon/20 rounded-lg text-xs text-maroon leading-relaxed">
+              In accordance with System Instructions §3: Soft delete will set status to INACTIVE. Refused if active sales order records exist.
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmCust(null)}
+                className="px-4 py-2 border rounded-lg text-xs font-semibold hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                className="px-4 py-2 bg-maroon hover:bg-red-800 text-white rounded-lg text-xs font-bold shadow-sm"
+              >
+                Yes, Soft Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
