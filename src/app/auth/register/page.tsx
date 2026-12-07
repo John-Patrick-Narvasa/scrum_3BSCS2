@@ -102,10 +102,12 @@ export default function RegisterPage() {
     setStatus(null)
     // Initiates Google OAuth with flow='register' (rejects existing users with error)
     const res = await signInWithGoogleAction('register')
-    if (res && !res.success) {
-      setGoogleLoading(false)
-      setStatus({ type: 'err', text: res.error || 'Google Registration failed.' })
+    if (res?.success && res.redirectUrl) {
+      window.location.assign(res.redirectUrl)
+      return
     }
+    setGoogleLoading(false)
+    setStatus({ type: 'err', text: res?.error || 'Google Registration failed.' })
   }
 
   return (

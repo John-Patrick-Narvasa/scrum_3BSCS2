@@ -51,7 +51,7 @@ export async function GET(request: Request) {
   const response = NextResponse.redirect(googleAuthUrl.toString())
   response.cookies.set('hope_google_oauth', signedStateToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: origin.startsWith('https://'),
     sameSite: 'lax',
     maxAge: 600,
     path: '/',

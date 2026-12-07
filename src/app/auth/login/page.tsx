@@ -71,10 +71,12 @@ export default function LoginPage() {
     setMessage(null)
     // Initiates Google OAuth with flow='login' (rejects unregistered users with error)
     const res = await signInWithGoogleAction('login')
-    if (res && !res.success) {
-      setGoogleLoading(false)
-      setMessage({ type: 'err', text: res.error || 'Google authentication failed' })
+    if (res?.success && res.redirectUrl) {
+      window.location.assign(res.redirectUrl)
+      return
     }
+    setGoogleLoading(false)
+    setMessage({ type: 'err', text: res?.error || 'Google authentication failed' })
   }
 
   return (

@@ -536,21 +536,25 @@ export async function signInWithGoogleAction(mode: 'login' | 'register' = 'login
 
   // Prefer direct Google OAuth route so Google displays the app's own website domain
   // instead of <project>.supabase.co, and strictly gates registration through Nodemailer OTP.
+  // Return the URL for a top-level browser navigation instead of calling redirect() from a
+  // Server Action, which triggers an RSC fetch() that fails CORS on external OAuth redirects.
   if (clientId && clientSecret) {
-    redirect(`/api/auth/google?flow=${mode}`)
+    return { success: true as const, redirectUrl: `/api/auth/google?flow=${mode}` }
   }
 
-  let redirectUrl: string | null = null
   try {
     const origin = await getOrigin()
-    redirectUrl = await signInWithGoogle(origin, mode)
+    const redirectUrl = await signInWithGoogle(origin, mode)
+    if (redirectUrl) {
+      return { success: true as const, redirectUrl }
+    }
+    return {
+      success: false as const,
+      error: 'Google authentication did not return a redirect URL.',
+    }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Google authentication failed.'
-    return { success: false, error: message }
-  }
-
-  if (redirectUrl) {
-    redirect(redirectUrl)
+    return { success: false as const, error: message }
   }
 }
 

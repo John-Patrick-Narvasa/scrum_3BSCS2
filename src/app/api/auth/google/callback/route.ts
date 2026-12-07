@@ -177,7 +177,7 @@ export async function GET(request: Request) {
     )
     redirectResponse.cookies.set('hope_pending_reg', pendingToken, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: origin.startsWith('https://'),
       sameSite: 'lax',
       maxAge: 600,
       path: '/',
