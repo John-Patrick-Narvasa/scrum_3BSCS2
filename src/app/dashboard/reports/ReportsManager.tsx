@@ -113,9 +113,9 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
     return 'All'
   }, [rights])
 
-  function hasAccess(_reqRights: string[]) {
-    // Restrictions by role removed: reports open to all roles
-    return true
+  function hasAccess(reqRights: string[]) {
+    if (isSystemAdmin) return true
+    return reqRights.every((r) => rights.includes(r))
   }
 
   // Filter accessible reports
@@ -123,9 +123,20 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
     return REPORT_DEFINITIONS.filter((r) => hasAccess(r.requiredRights))
   }, [isSystemAdmin, rights])
 
+  const availableDepartments = useMemo(() => {
+    const depts = new Set(permittedReports.map((r) => r.department))
+    return (['Customer & Sales', 'Product & Pricing', 'Human Resources'] as const).filter((d) =>
+      depts.has(d)
+    )
+  }, [permittedReports])
+
   // Initial department view & selection
   const [deptFilter, setDeptFilter] = useState<string>(
-    userPrimaryDept !== 'All' && !isSystemAdmin ? userPrimaryDept : 'All'
+    userPrimaryDept !== 'All' &&
+      !isSystemAdmin &&
+      permittedReports.some((r) => r.department === userPrimaryDept)
+      ? userPrimaryDept
+      : 'All'
   )
 
   const [selectedReport, setSelectedReport] = useState<ReportType>(() => {
@@ -152,23 +163,24 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
     data: any
   } | null>(null)
 
-  const currentMeta = REPORT_DEFINITIONS.find((r) => r.id === selectedReport)!
+  const currentMeta =
+    permittedReports.find((r) => r.id === selectedReport) ?? permittedReports[0] ?? null
 
-  // Filtered definitions for current department tab
+  // Filtered definitions for current department tab (only permitted reports)
   const displayedReports = useMemo(() => {
-    if (deptFilter === 'All') return REPORT_DEFINITIONS
-    if (deptFilter === 'Permitted') return permittedReports
-    return REPORT_DEFINITIONS.filter((r) => r.department === deptFilter)
+    if (deptFilter === 'All') return permittedReports
+    return permittedReports.filter((r) => r.department === deptFilter)
   }, [deptFilter, permittedReports])
 
   async function handleRunReport(e: React.FormEvent) {
     e.preventDefault()
+    if (!currentMeta) return
     setLoading(true)
     setError(null)
 
     const effectiveDateFrom = dateFrom && dateFrom < minDate ? minDate : dateFrom
     const effectiveDateTo = dateTo && dateTo > maxDate ? maxDate : dateTo
-    const executedMeta = REPORT_DEFINITIONS.find((r) => r.id === selectedReport)!
+    const executedMeta = currentMeta
 
     let scopeLabel = 'All Active Records'
     if (executedMeta.filterMode === 'DATE_TOPN') {
@@ -178,7 +190,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
     }
 
     const res = await runReportAction({
-      reportType: selectedReport,
+      reportType: executedMeta.id,
       dateFrom: effectiveDateFrom,
       dateTo: effectiveDateTo,
       topN,
@@ -253,125 +265,130 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
         )}
       </div>
 
-      {/* Department Tabs Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-gray-200 dark:border-dark-border print:hidden">
-        <button
-          type="button"
-          onClick={() => setDeptFilter('All')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition ${
-            deptFilter === 'All'
-              ? 'bg-primary-green text-white font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
-          }`}
-        >
-          All System Reports ({REPORT_DEFINITIONS.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeptFilter('Permitted')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
-            deptFilter === 'Permitted'
-              ? 'bg-leaf-green text-white font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>My Accessible ({permittedReports.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeptFilter('Customer & Sales')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
-            deptFilter === 'Customer & Sales'
-              ? 'bg-primary-green text-white font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
-          }`}
-        >
-          <ShoppingCart className="w-3.5 h-3.5" />
-          <span>Customer & Sales</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeptFilter('Product & Pricing')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
-            deptFilter === 'Product & Pricing'
-              ? 'bg-primary-green text-white font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
-          }`}
-        >
-          <Package className="w-3.5 h-3.5" />
-          <span>Product & Pricing</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setDeptFilter('Human Resources')}
-          className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
-            deptFilter === 'Human Resources'
-              ? 'bg-primary-green text-white font-semibold'
-              : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
-          }`}
-        >
-          <Users className="w-3.5 h-3.5" />
-          <span>Human Resources</span>
-        </button>
-      </div>
-
-      {/* Report Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
-        {displayedReports.map((rep) => {
-          const allowed = hasAccess(rep.requiredRights)
-          const isSelected = selectedReport === rep.id
-
-          return (
+      {permittedReports.length === 0 ? (
+        <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-8 text-center shadow-card print:hidden">
+          <Lock className="w-8 h-8 text-muted-text dark:text-dark-muted mx-auto mb-2" />
+          <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+            No Reports Assigned
+          </h2>
+          <p className="text-xs text-muted-text dark:text-dark-muted mt-1">
+            You do not have report permissions assigned for any module. Contact an administrator to request access.
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Department Tabs Bar */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-gray-200 dark:border-dark-border print:hidden">
             <button
-              key={rep.id}
               type="button"
-              onClick={() => {
-                setSelectedReport(rep.id)
-                setError(null)
-              }}
-              className={`p-3.5 text-left border rounded-lg transition shadow-card flex flex-col justify-between ${
-                isSelected
-                  ? 'border-primary-green ring-2 ring-primary-green/30 bg-emerald-50/50 dark:bg-emerald-950/20'
-                  : 'bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border hover:bg-gray-50/70 dark:hover:bg-dark-border/40'
+              onClick={() => setDeptFilter('All')}
+              className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition ${
+                deptFilter === 'All'
+                  ? 'bg-primary-green text-white font-semibold'
+                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
               }`}
             >
-              <div>
-                <div className="flex items-center justify-between gap-1 mb-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
-                    {rep.department}
-                  </span>
-                  <span
-                    className="text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 badge-active"
-                  >
-                    <CheckCircle2 className="w-3 h-3 text-leaf-green" /> Available
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-charcoal-text dark:text-dark-text leading-snug">
-                  {rep.label}
-                </div>
-                <p className="text-[11px] text-muted-text dark:text-dark-muted mt-1 line-clamp-2">
-                  {rep.desc}
-                </p>
-              </div>
-
-              <div className="mt-3 pt-2 border-t border-gray-100 dark:border-dark-border flex items-center justify-between text-[10px] font-mono text-gray-500 dark:text-dark-muted">
-                <span>Rights: {rep.requiredRights.join(', ')}</span>
-              </div>
+              All Accessible Reports ({permittedReports.length})
             </button>
-          )
-        })}
-      </div>
 
-      {/* Parameter Filter Bar */}
-      <form
-        onSubmit={handleRunReport}
-        className="p-4 border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card flex flex-wrap items-end gap-3 print:hidden"
-      >
+            {availableDepartments.includes('Customer & Sales') && (
+              <button
+                type="button"
+                onClick={() => setDeptFilter('Customer & Sales')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
+                  deptFilter === 'Customer & Sales'
+                    ? 'bg-primary-green text-white font-semibold'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
+                }`}
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span>Customer & Sales</span>
+              </button>
+            )}
+
+            {availableDepartments.includes('Product & Pricing') && (
+              <button
+                type="button"
+                onClick={() => setDeptFilter('Product & Pricing')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
+                  deptFilter === 'Product & Pricing'
+                    ? 'bg-primary-green text-white font-semibold'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
+                }`}
+              >
+                <Package className="w-3.5 h-3.5" />
+                <span>Product & Pricing</span>
+              </button>
+            )}
+
+            {availableDepartments.includes('Human Resources') && (
+              <button
+                type="button"
+                onClick={() => setDeptFilter('Human Resources')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-t-md transition flex items-center gap-1.5 ${
+                  deptFilter === 'Human Resources'
+                    ? 'bg-primary-green text-white font-semibold'
+                    : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-dark-border'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>Human Resources</span>
+              </button>
+            )}
+          </div>
+
+          {/* Report Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
+            {displayedReports.map((rep) => {
+              const isSelected = currentMeta?.id === rep.id
+
+              return (
+                <button
+                  key={rep.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedReport(rep.id)
+                    setError(null)
+                  }}
+                  className={`p-3.5 text-left border rounded-lg transition shadow-card flex flex-col justify-between ${
+                    isSelected
+                      ? 'border-primary-green ring-2 ring-primary-green/30 bg-emerald-50/50 dark:bg-emerald-950/20'
+                      : 'bg-white dark:bg-dark-surface border-gray-200 dark:border-dark-border hover:bg-gray-50/70 dark:hover:bg-dark-border/40'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                        {rep.department}
+                      </span>
+                      <span
+                        className="text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1 badge-active"
+                      >
+                        <CheckCircle2 className="w-3 h-3 text-leaf-green" /> Available
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-charcoal-text dark:text-dark-text leading-snug">
+                      {rep.label}
+                    </div>
+                    <p className="text-[11px] text-muted-text dark:text-dark-muted mt-1 line-clamp-2">
+                      {rep.desc}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 pt-2 border-t border-gray-100 dark:border-dark-border flex items-center justify-between text-[10px] font-mono text-gray-500 dark:text-dark-muted">
+                    <span>Rights: {rep.requiredRights.join(', ')}</span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Parameter Filter Bar */}
+          {currentMeta && (
+          <form
+            onSubmit={handleRunReport}
+            className="p-4 border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card flex flex-wrap items-end gap-3 print:hidden"
+          >
         <div className="flex-1 min-w-[240px]">
           <div className="text-xs font-bold text-primary-green dark:text-leaf-green mb-1 flex items-center gap-1.5">
             <Filter className="w-3.5 h-3.5" />
@@ -493,6 +510,9 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
           </button>
         </div>
       </form>
+      )}
+      </>
+      )}
 
       {/* Error Alert */}
       {error && (

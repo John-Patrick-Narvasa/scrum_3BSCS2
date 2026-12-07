@@ -11,10 +11,19 @@ async function assertReportRights(requiredRights: string[]) {
   if (!ctx?.user) {
     throw new Error('Authentication required to run reports.')
   }
-  // Role restrictions removed per feedback: all roles can access and run reports.
-  // Granular confidential rights (like JHIST_VIEW for salary history) remain strictly enforced.
-  const sensitiveRights = ['JHIST_VIEW']
-  const missing = requiredRights.filter((r) => sensitiveRights.includes(r) && !ctx.rights.includes(r))
+  if (ctx.profile?.status === 'blocked') {
+    throw new Error('Your account is blocked. Access denied.')
+  }
+  if (ctx.profile?.status === 'pending') {
+    throw new Error('Your account is in a pending approval state. An administrator must activate your account.')
+  }
+
+  const role = ctx.profile?.role
+  if (role === 'admin' || role === 'superadmin') {
+    return
+  }
+
+  const missing = requiredRights.filter((r) => !ctx.rights.includes(r))
   if (missing.length > 0) {
     throw new Error(`Access denied. Missing required permission(s): ${missing.join(', ')}`)
   }
