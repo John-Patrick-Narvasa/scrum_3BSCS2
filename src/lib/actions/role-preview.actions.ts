@@ -2,6 +2,7 @@
 
 import { cookies } from 'next/headers'
 import { revalidatePath } from 'next/cache'
+import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
 
 export type PreviewRolePreset =
   | 'ACTUAL'
@@ -14,6 +15,11 @@ export type PreviewRolePreset =
   | 'SUPERADMIN'
 
 export async function setPreviewRoleAction(preset: PreviewRolePreset) {
+  const ctx = await getCurrentAuthUserContext()
+  if (!ctx?.user || ctx.actualRole !== 'superadmin') {
+    throw new Error('Access denied. Only Superadmin can switch preview roles.')
+  }
+
   const cookieStore = await cookies()
   if (preset === 'ACTUAL') {
     cookieStore.delete('hope_preview_role')

@@ -16,15 +16,14 @@ import {
   ZapOff,
   CheckCircle2,
   AlertCircle,
-  Image as ImageIcon,
-  Upload,
-  RotateCcw,
-  Sparkles,
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  UserPlus,
+  Send,
+  Clock,
+  XCircle,
 } from 'lucide-react'
-import LogoSeal from '@/components/LogoSeal'
 import PasswordRequirementTooltip from '@/components/PasswordRequirementTooltip'
 import {
   updateCurrentUserPasswordAction,
@@ -32,27 +31,49 @@ import {
   requestRemovePasswordOtpAction,
   confirmRemovePasswordWithOtpAction,
 } from '@/lib/actions/auth.actions'
+import {
+  submitRoleRequestAction,
+  cancelRoleRequestAction,
+  type RequestableRoleKey,
+} from '@/lib/actions/role-request.actions'
 
 interface Props {
   userEmail: string
   fullName: string
   effectiveRole: string
   actualRole: string
+  accountStatus?: string
   modules: string[]
   rights: string[]
   hasPassword?: boolean
   hasGoogleOAuth?: boolean
+  initialRequests?: any[]
 }
+
+const REQUESTABLE_ROLE_OPTIONS: {
+  key: RequestableRoleKey
+  label: string
+  description: string
+}[] = [
+  { key: 'CUST_ADMIN', label: 'Customer Admin', description: 'Manage customers & Top Customers report' },
+  { key: 'HR_ADMIN', label: 'HR Admin', description: 'Departments, jobs, employees, job history & HR reports' },
+  { key: 'PROD_ADMIN', label: 'Product Admin', description: 'Product catalog, price history & product reports' },
+  { key: 'SALES_ADMIN', label: 'Sales & Payments Admin', description: 'Sales orders, line items, payments & sales reports' },
+  { key: 'SYSTEM_ADMIN', label: 'System Admin', description: 'Approve users & assign subrole permissions (Superadmin approval)' },
+  { key: 'SUPERADMIN', label: 'Superadmin', description: 'Full system governance & audit logs (Superadmin approval)' },
+]
 
 export default function SettingsManager({
   userEmail,
   fullName,
   effectiveRole,
   actualRole,
+  accountStatus = 'active',
   modules,
   rights,
   hasPassword = true,
   hasGoogleOAuth = false,
+  initialRequests = [],
 }: Props) {
   const router = useRouter()
   const [userHasPassword, setUserHasPassword] = useState(hasPassword)
@@ -65,12 +86,12 @@ export default function SettingsManager({
   const [openModules, setOpenModules] = useState<{
     appearance: boolean
     security: boolean
-    branding: boolean
+    accessRequest: boolean
     profile: boolean
   }>({
     appearance: true,
     security: true,
-    branding: false,
+    accessRequest: true,
     profile: true,
   })
 
@@ -110,24 +131,18 @@ export default function SettingsManager({
     null
   )
 
-  // Logo & Branding state
-  const [activeLogo, setActiveLogo] = useState<string | null>(null)
-  const [customLogoUrl, setCustomLogoUrl] = useState('')
-  const [logoZoom, setLogoZoom] = useState<number>(100)
-  const [logoFeedback, setLogoFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(
-    null
-  )
+  // Role / Access Request state
+  const [selectedReqRoles, setSelectedReqRoles] = useState<RequestableRoleKey[]>([])
+  const [reqReason, setReqReason] = useState('')
+  const [reqSubmitting, setReqSubmitting] = useState(false)
+  const [reqFeedback, setReqFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [myRequests, setMyRequests] = useState<any[]>(initialRequests)
 
   useEffect(() => {
-    // Check saved logo & zoom
-    const savedLogo = localStorage.getItem('hope_custom_logo')
-    if (savedLogo) setActiveLogo(savedLogo)
+    setMyRequests(initialRequests)
+  }, [initialRequests])
 
-    const savedZoom = localStorage.getItem('hope_logo_zoom')
-    if (savedZoom && !isNaN(Number(savedZoom))) {
-      setLogoZoom(Number(savedZoom))
-    }
-
+  useEffect(() => {
     // Check saved local theme or system default
     const savedTheme = (localStorage.getItem('hope_theme') as 'light' | 'dark' | 'system') || 'light'
     const savedContrast = localStorage.getItem('hope_contrast') === 'true'
@@ -207,54 +222,47 @@ export default function SettingsManager({
     }
   }
 
-  function handleLogoFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-
-    if (!file.type.startsWith('image/')) {
-      setLogoFeedback({ type: 'err', text: 'Please select an image file (PNG, JPG, SVG, WebP).' })
-      return
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setLogoFeedback({ type: 'err', text: 'Image file size must be less than 2MB.' })
-      return
-    }
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      const result = reader.result as string
-      localStorage.setItem('hope_custom_logo', result)
-      setActiveLogo(result)
-      setLogoFeedback({ type: 'ok', text: 'Seal logo successfully customized!' })
-      window.dispatchEvent(new Event('hope_logo_change'))
-    }
-    reader.readAsDataURL(file)
+  function toggleRequestRole(roleKey: RequestableRoleKey) {
+    setSelectedReqRoles((prev) =>
+      prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
+    )
   }
 
-  function handleLogoUrlSave(e: React.FormEvent) {
+  async function handleRoleRequestSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!customLogoUrl.trim()) return
-    localStorage.setItem('hope_custom_logo', customLogoUrl.trim())
-    setActiveLogo(customLogoUrl.trim())
-    setCustomLogoUrl('')
-    setLogoFeedback({ type: 'ok', text: 'Custom seal URL applied successfully!' })
-    window.dispatchEvent(new Event('hope_logo_change'))
+    setReqFeedback(null)
+    if (selectedReqRoles.length === 0) {
+      setReqFeedback({ type: 'err', text: 'Select at least one role to request.' })
+      return
+    }
+    setReqSubmitting(true)
+    try {
+      const res = await submitRoleRequestAction({
+        requestedRoles: selectedReqRoles,
+        reason: reqReason,
+      })
+      if (!res.success) {
+        setReqFeedback({ type: 'err', text: res.error ?? 'Failed to submit request.' })
+      } else {
+        setReqFeedback({ type: 'ok', text: res.message ?? 'Access request submitted!' })
+        setSelectedReqRoles([])
+        setReqReason('')
+        router.refresh()
+      }
+    } finally {
+      setReqSubmitting(false)
+    }
   }
 
-  function handleZoomChange(zoomValue: number) {
-    setLogoZoom(zoomValue)
-    localStorage.setItem('hope_logo_zoom', String(zoomValue))
-    window.dispatchEvent(new Event('hope_logo_change'))
-  }
-
-  function handleResetLogo() {
-    localStorage.removeItem('hope_custom_logo')
-    localStorage.removeItem('hope_logo_zoom')
-    setActiveLogo(null)
-    setLogoZoom(100)
-    setLogoFeedback({ type: 'ok', text: 'Seal restored to default Hope, Inc. emblem.' })
-    window.dispatchEvent(new Event('hope_logo_change'))
+  async function handleCancelRoleRequest(requestId: string) {
+    setReqFeedback(null)
+    const res = await cancelRoleRequestAction(requestId)
+    if (!res.success) {
+      setReqFeedback({ type: 'err', text: res.error ?? 'Failed to cancel request.' })
+    } else {
+      setReqFeedback({ type: 'ok', text: res.message ?? 'Request cancelled.' })
+      router.refresh()
+    }
   }
 
   // FLOW 4: Set Pass (When Logged In)
@@ -425,7 +433,7 @@ export default function SettingsManager({
           {[
             { key: 'appearance' as const, label: 'Theme & HCI' },
             { key: 'security' as const, label: 'Security & Password' },
-            { key: 'branding' as const, label: 'Logo Seal' },
+            { key: 'accessRequest' as const, label: 'Request Access' },
             { key: 'profile' as const, label: 'Profile & Access' },
           ].map((item) => (
             <button
@@ -865,6 +873,188 @@ export default function SettingsManager({
         </div>
 
 
+
+        {/* 3. Request Access & Role Promotion (Dropdown Module) */}
+        <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleModule('accessRequest')}
+            aria-expanded={openModules.accessRequest}
+            className="w-full p-4 sm:p-5 flex items-center justify-between text-left bg-[#FAF7F0]/60 dark:bg-dark-bg/60 hover:bg-[#FAF7F0] dark:hover:bg-dark-bg transition"
+          >
+            <div className="flex items-center gap-2.5">
+              <UserPlus className="w-4 h-4 text-primary-green dark:text-leaf-green" />
+              <div>
+                <h2 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  Request Access &amp; Role Promotion
+                </h2>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Request subrole or system permissions from administrators (available for pending &amp; active users)
+                </p>
+              </div>
+            </div>
+            {openModules.accessRequest ? (
+              <ChevronUp className="w-4 h-4 text-primary-green dark:text-leaf-green shrink-0" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-muted-text shrink-0" />
+            )}
+          </button>
+
+          {openModules.accessRequest && (
+            <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-4">
+              {reqFeedback && (
+                <div
+                  role="alert"
+                  className={`p-3 rounded-lg text-xs flex items-center gap-2 border ${
+                    reqFeedback.type === 'ok'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
+                      : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
+                  }`}
+                >
+                  {reqFeedback.type === 'ok' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{reqFeedback.text}</span>
+                </div>
+              )}
+
+              {accountStatus === 'blocked' ? (
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-maroon/30 text-xs text-maroon dark:text-red-300">
+                  Blocked accounts cannot submit access requests.
+                </div>
+              ) : (
+                <form onSubmit={handleRoleRequestSubmit} className="space-y-4">
+                  <div>
+                    <label className="text-xs font-semibold text-charcoal-text dark:text-dark-text block mb-2">
+                      Select Requested Role(s)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {REQUESTABLE_ROLE_OPTIONS.map((opt) => {
+                        const checked = selectedReqRoles.includes(opt.key)
+                        return (
+                          <label
+                            key={opt.key}
+                            className={`p-3 rounded-lg border text-xs cursor-pointer flex items-start gap-2.5 transition ${
+                              checked
+                                ? 'border-primary-green bg-emerald-50/70 dark:bg-emerald-950/30 ring-1 ring-primary-green'
+                                : 'border-gray-200 dark:border-dark-border hover:bg-gray-50 dark:hover:bg-dark-bg'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleRequestRole(opt.key)}
+                              className="mt-0.5 rounded text-primary-green focus:ring-primary-green"
+                            />
+                            <div>
+                              <div className="font-bold text-charcoal-text dark:text-dark-text">
+                                {opt.label}
+                              </div>
+                              <div className="text-[11px] text-muted-text dark:text-dark-muted">
+                                {opt.description}
+                              </div>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="role-request-reason"
+                      className="text-xs font-semibold text-charcoal-text dark:text-dark-text block mb-1"
+                    >
+                      Justification / Reason <span className="text-maroon">*</span>
+                    </label>
+                    <textarea
+                      id="role-request-reason"
+                      rows={2}
+                      value={reqReason}
+                      onChange={(e) => setReqReason(e.target.value)}
+                      placeholder="Explain which department or workflow you need access to..."
+                      required
+                      minLength={3}
+                      maxLength={500}
+                      className="w-full p-2.5 border border-gray-300 dark:border-dark-border rounded-lg text-xs bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={reqSubmitting || selectedReqRoles.length === 0}
+                    className="px-4 py-2 bg-primary-green hover:bg-leaf-green text-white text-xs font-bold rounded-lg disabled:opacity-50 transition inline-flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{reqSubmitting ? 'Submitting...' : 'Submit Access Request'}</span>
+                  </button>
+                </form>
+              )}
+
+              {myRequests.length > 0 && (
+                <div className="pt-3 border-t border-gray-100 dark:border-dark-border space-y-2">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                    Your Recent Access Requests
+                  </div>
+                  <div className="space-y-2">
+                    {myRequests.map((req) => (
+                      <div
+                        key={req.id}
+                        className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(req.requested_roles ?? []).map((r: string) => (
+                              <span
+                                key={r}
+                                className="px-2 py-0.5 rounded bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border font-mono text-[10px] font-bold text-primary-green dark:text-leaf-green"
+                              >
+                                {r}
+                              </span>
+                            ))}
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                req.status === 'approved'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : req.status === 'rejected'
+                                  ? 'bg-red-100 text-maroon'
+                                  : req.status === 'cancelled'
+                                  ? 'bg-gray-200 text-gray-700'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                            {req.reason}
+                          </p>
+                          {req.decision_note && (
+                            <p className="text-[11px] italic text-charcoal-text dark:text-dark-text">
+                              Reviewer note: {req.decision_note}
+                            </p>
+                          )}
+                        </div>
+                        {req.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => handleCancelRoleRequest(req.id)}
+                            className="px-2.5 py-1 border border-maroon/40 text-maroon hover:bg-red-50 rounded text-[11px] font-semibold inline-flex items-center gap-1 transition"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            <span>Cancel</span>
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* 4. System Diagnostics & Profile Summary (Dropdown Module) */}
         <div className="border border-gray-200 dark:border-dark-border rounded-lg bg-white dark:bg-dark-surface shadow-card overflow-hidden">

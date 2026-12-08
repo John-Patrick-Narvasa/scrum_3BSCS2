@@ -5,7 +5,8 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { createClient } from '@/lib/supabase/server'
+import { getCurrentAuthUserContext, requireRight } from '@/lib/services/auth.service'
 import {
   createSaleSchema,
   updateSaleHeaderSchema,
@@ -56,6 +57,7 @@ export async function createSaleAction(input: CreateSaleInput) {
   }
 
   try {
+    await requireRight('SALE_ADD')
     const transNo = await createSale(validation.data)
     revalidateSalesRoutes()
     return {
@@ -79,6 +81,7 @@ export async function updateSaleHeaderAction(input: UpdateSaleHeaderInput) {
   }
 
   try {
+    await requireRight('SALE_EDIT')
     const data = await updateSaleHeader(validation.data)
     revalidateSalesRoutes()
     return {
@@ -102,6 +105,7 @@ export async function deleteSaleAction(input: SaleTransNoInput) {
   }
 
   try {
+    await requireRight('SALE_DEL')
     await softDeleteSale(validation.data.transNo)
     revalidateSalesRoutes()
     return {
@@ -124,6 +128,7 @@ export async function restoreSaleAction(input: SaleTransNoInput) {
   }
 
   try {
+    await requireRight('SALE_DEL')
     await assertAdminOrSuperadmin()
     await restoreSale(validation.data.transNo)
     revalidateSalesRoutes()
@@ -161,6 +166,7 @@ export async function addSaleLineAction(input: AddSaleLineInput) {
   }
 
   try {
+    await requireRight('SDTL_ADD')
     const data = await addSaleLine(validation.data)
     revalidateSalesRoutes()
     return {
@@ -184,6 +190,7 @@ export async function updateSaleLineAction(input: UpdateSaleLineInput) {
   }
 
   try {
+    await requireRight('SDTL_EDIT')
     await updateSaleLine(validation.data)
     revalidateSalesRoutes()
     return {
@@ -206,6 +213,7 @@ export async function deleteSaleLineAction(input: SaleLineKeyInput) {
   }
 
   try {
+    await requireRight('SDTL_DEL')
     await softDeleteSaleLine(validation.data)
     revalidateSalesRoutes()
     return {
@@ -228,6 +236,7 @@ export async function restoreSaleLineAction(input: SaleLineKeyInput) {
   }
 
   try {
+    await requireRight('SDTL_DEL')
     await assertAdminOrSuperadmin()
     await restoreSaleLine(validation.data)
     revalidateSalesRoutes()
@@ -239,6 +248,56 @@ export async function restoreSaleLineAction(input: SaleLineKeyInput) {
     return {
       success: false,
       error: err instanceof Error ? err.message : 'Failed to restore line item',
+    }
+  }
+}
+
+export async function getCustomerPreviousOrdersAction(custNo: string) {
+  try {
+    await requireRight('SALE_ADD')
+    if (!custNo.trim()) return { success: true, orders: [] as any[] }
+
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from('sales')
+      .select(
+        `
+        transno,
+        salesdate,
+        salesdetail (
+          prodcode,
+          quantity,
+          is_deleted
+        )
+      `
+      )
+      .eq('custno', custNo)
+      .eq('is_deleted', false)
+      .order('salesdate', { ascending: false })
+      .order('transno', { ascending: false })
+      .limit(10)
+
+    if (error) return { success: false, orders: [] as any[], error: error.message }
+
+    const orders = (data ?? [])
+      .map((s: any) => ({
+        transno: s.transno,
+        salesdate: s.salesdate,
+        lines: (s.salesdetail ?? [])
+          .filter((l: any) => !l.is_deleted)
+          .map((l: any) => ({
+            prodCode: l.prodcode,
+            quantity: Number(l.quantity) || 1,
+          })),
+      }))
+      .filter((o: any) => o.lines.length > 0)
+
+    return { success: true, orders }
+  } catch (err) {
+    return {
+      success: false,
+      orders: [] as any[],
+      error: err instanceof Error ? err.message : 'Failed to load previous orders',
     }
   }
 }

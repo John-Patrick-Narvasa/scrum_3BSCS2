@@ -20,7 +20,7 @@
 import { headers, cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { sendOtpEmail } from '@/lib/services/email.service'
 import { resolveOriginFromHeaders } from '@/lib/utils/origin'
 import {
@@ -737,8 +737,8 @@ export async function updatePasswordAction(newPassword: string) {
     const verified = verifiedCookie ? decodeResetVerified(verifiedCookie) : null
 
     if (verified?.email) {
-      const supabase = await createClient()
-      const { data: updated, error: rpcError } = await supabase.rpc('reset_user_password', {
+      const serviceClient = createServiceClient()
+      const { data: updated, error: rpcError } = await serviceClient.rpc('reset_user_password', {
         p_email: verified.email,
         p_new_password: newPassword,
       })
@@ -749,6 +749,7 @@ export async function updatePasswordAction(newPassword: string) {
 
       cookieStore.delete('hope_reset_verified')
       // Sign out any existing session so redirecting to /auth/login is not bounced by middleware
+      const supabase = await createClient()
       await supabase.auth.signOut()
       return { success: true }
     }

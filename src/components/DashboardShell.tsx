@@ -94,7 +94,10 @@ export default function DashboardShell({
                 <p className="leading-relaxed">
                   Your account credentials have been verified, and your profile is currently in a{' '}
                   <strong>pending approval state</strong>. An administrator must activate your profile
-                  and assign module rights before operational business records can be accessed or modified.
+                  and assign module rights before operational business records can be accessed or modified.{' '}
+                  <Link href="/dashboard/settings" className="underline font-bold">
+                    Request Role Access
+                  </Link>
                 </p>
               </div>
             </div>

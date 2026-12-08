@@ -6,13 +6,19 @@ import AdminRightsManager from './AdminRightsManager'
 export default async function AdminRightsPage() {
   const supabase = await createClient()
   const ctx = await getCurrentAuthUserContext()
-  const role = ctx?.profile?.role ?? 'user'
+  const role = ctx?.actualRole ?? ctx?.profile?.role ?? 'user'
 
-  const [users, { data: catalog }, { data: allUserRights }, auditLogs] = await Promise.all([
+  const [users, { data: catalog }, { data: allUserRights }, auditLogs, { data: roleRequests }, { data: rolePresets }] = await Promise.all([
     getUsersList(),
     supabase.from('right_catalog').select('*').order('module_code').order('right_code'),
     supabase.from('user_right').select('user_id, right_code'),
     role === 'superadmin' ? getAuditLogs({ limit: 200 }) : Promise.resolve(null),
+    (supabase as any)
+      .from('role_request')
+      .select('*, requester:user_id(id, email, firstname, lastname, role, status)')
+      .order('created_at', { ascending: false })
+      .limit(100),
+    (supabase as any).from('role_preset').select('role_key, right_code'),
   ])
 
   const userRightsMap: Record<string, string[]> = {}
@@ -21,12 +27,20 @@ export default async function AdminRightsPage() {
     userRightsMap[row.user_id].push(row.right_code)
   }
 
+  const presetMap: Record<string, string[]> = {}
+  for (const row of rolePresets ?? []) {
+    presetMap[row.role_key] = presetMap[row.role_key] || []
+    presetMap[row.role_key].push(row.right_code)
+  }
+
   return (
     <AdminRightsManager
       users={users ?? []}
       catalog={catalog ?? []}
       userRightsMap={userRightsMap}
       auditLogs={auditLogs}
+      roleRequests={roleRequests ?? []}
+      rolePresets={presetMap}
       currentRole={role}
       currentUserId={ctx?.profile?.id}
     />

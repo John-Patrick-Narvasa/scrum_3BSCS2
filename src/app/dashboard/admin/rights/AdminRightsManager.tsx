@@ -9,6 +9,7 @@ import {
   setUserRoleAction,
   setUserRightsAction,
 } from '@/lib/actions/admin.actions'
+import { reviewRoleRequestAction } from '@/lib/actions/role-request.actions'
 import {
   Shield,
   ShieldAlert,
@@ -41,11 +42,24 @@ interface UserRecord {
   created_at: string
 }
 
+interface RoleRequestRecord {
+  id: string
+  user_id: string
+  requested_roles: string[]
+  reason: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  decision_note?: string | null
+  created_at: string
+  requester?: UserRecord | null
+}
+
 interface Props {
   users: UserRecord[]
   catalog: { right_code: string; description: string; module_code: string }[]
   userRightsMap: Record<string, string[]>
   auditLogs: any[] | null
+  roleRequests?: RoleRequestRecord[]
+  rolePresets?: Record<string, string[]>
   currentRole: string
   currentUserId?: string
 }
@@ -55,6 +69,8 @@ export default function AdminRightsManager({
   catalog,
   userRightsMap,
   auditLogs,
+  roleRequests = [],
+  rolePresets = {},
   currentRole,
   currentUserId,
 }: Props) {
@@ -64,7 +80,53 @@ export default function AdminRightsManager({
 
   const [modalUser, setModalUser] = useState<UserRecord | null>(null)
   const [modalRights, setModalRights] = useState<string[]>([])
-  const [activeSubTab, setActiveSubTab] = useState<'users' | 'audit'>('users')
+  const [activeSubTab, setActiveSubTab] = useState<'users' | 'requests' | 'audit'>('users')
+  const [reviewRequest, setReviewRequest] = useState<RoleRequestRecord | null>(null)
+  const [reviewRights, setReviewRights] = useState<string[]>([])
+  const [reviewActivatePending, setReviewActivatePending] = useState(true)
+  const [reviewNote, setReviewNote] = useState('')
+  const [reviewSubmitting, setReviewSubmitting] = useState(false)
+
+  const pendingRequestCount = roleRequests.filter((r) => r.status === 'pending').length
+
+  function openReviewDialog(req: RoleRequestRecord) {
+    // Auto-recognize requested roles as preset checkboxes + existing user rights
+    const existing = userRightsMap[req.user_id] ?? []
+    const presetSet = new Set<string>(existing)
+    for (const rk of req.requested_roles ?? []) {
+      for (const right of rolePresets[rk] ?? []) {
+        presetSet.add(right)
+      }
+    }
+    setReviewRequest(req)
+    setReviewRights(Array.from(presetSet))
+    setReviewActivatePending(req.requester?.status === 'pending')
+    setReviewNote('')
+  }
+
+  async function handleReviewDecision(decision: 'approved' | 'rejected') {
+    if (!reviewRequest) return
+    setReviewSubmitting(true)
+    setFeedback(null)
+    try {
+      const res = await reviewRoleRequestAction({
+        requestId: reviewRequest.id,
+        decision,
+        grantedRights: reviewRights,
+        activatePendingUser: reviewActivatePending,
+        decisionNote: reviewNote,
+      })
+      if (!res.success) {
+        setFeedback({ type: 'err', text: res.error ?? 'Failed to process request.' })
+      } else {
+        setFeedback({ type: 'ok', text: res.message ?? `Request ${decision}.` })
+        setReviewRequest(null)
+        router.refresh()
+      }
+    } finally {
+      setReviewSubmitting(false)
+    }
+  }
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'blocked'>('all')
   const [searchTerm, setSearchTerm] = useState('')
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -401,25 +463,44 @@ export default function AdminRightsManager({
         </div>
       )}
 
-      {/* Sub-Tabs Navigation (Superadmin gets separate Audit Trail tab) */}
-      {isSuperadmin && (
-        <div className="flex items-center gap-2 border-b border-gray-200 dark:border-dark-border">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab('users')}
-            className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 ${
-              activeSubTab === 'users'
-                ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
-                : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>User Accounts &amp; RBAC ({users.length})</span>
-          </button>
+      {/* Sub-Tabs Navigation (Users, Access Requests with pending badge, and Superadmin Audit Trail) */}
+      <div className="flex items-center gap-2 border-b border-gray-200 dark:border-dark-border overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('users')}
+          className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+            activeSubTab === 'users'
+              ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
+              : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
+          }`}
+        >
+          <Users className="w-3.5 h-3.5" />
+          <span>User Accounts &amp; RBAC ({users.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveSubTab('requests')}
+          className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 whitespace-nowrap ${
+            activeSubTab === 'requests'
+              ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
+              : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>Requests</span>
+          {pendingRequestCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E8B923] text-[#1C2A1E]">
+              {pendingRequestCount}
+            </span>
+          )}
+        </button>
+
+        {isSuperadmin && (
           <button
             type="button"
             onClick={() => setActiveSubTab('audit')}
-            className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 ${
+            className={`px-4 py-2 text-xs font-bold border-b-2 transition inline-flex items-center gap-1.5 whitespace-nowrap ${
               activeSubTab === 'audit'
                 ? 'border-banana-gold text-primary-green dark:text-leaf-green bg-white dark:bg-dark-surface rounded-t-md'
                 : 'border-transparent text-muted-text dark:text-dark-muted hover:text-charcoal-text dark:hover:text-dark-text'
@@ -428,10 +509,10 @@ export default function AdminRightsManager({
             <FileText className="w-3.5 h-3.5" />
             <span>System Audit Trail ({auditLogs?.length ?? 0})</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
-      {(!isSuperadmin || activeSubTab === 'users') && (
+      {activeSubTab === 'users' && (
         <>
           {/* Filter Tabs and Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-dark-surface p-3 rounded-lg border border-gray-200 dark:border-dark-border shadow-sm">
@@ -1113,6 +1194,207 @@ export default function AdminRightsManager({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Role Access Requests Tab */}
+      {activeSubTab === 'requests' && (
+        <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg shadow-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border text-[11px] uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                <tr>
+                  <th className="p-3">Requester</th>
+                  <th className="p-3">Requested Roles</th>
+                  <th className="p-3">Reason</th>
+                  <th className="p-3">Status</th>
+                  <th className="p-3">Submitted</th>
+                  <th className="p-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
+                {roleRequests.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-6 text-center text-muted-text dark:text-dark-muted">
+                      No access requests found.
+                    </td>
+                  </tr>
+                ) : (
+                  roleRequests.map((req) => (
+                    <tr key={req.id} className="hover:bg-gray-50/50 dark:hover:bg-dark-border/20">
+                      <td className="p-3">
+                        <div className="font-bold text-charcoal-text dark:text-dark-text">
+                          {[req.requester?.firstname, req.requester?.lastname].filter(Boolean).join(' ') || 'User'}
+                        </div>
+                        <div className="text-[11px] font-mono text-muted-text dark:text-dark-muted">
+                          {req.requester?.email ?? req.user_id}
+                        </div>
+                        <span className="text-[10px] uppercase font-semibold text-amber-700">
+                          Account: {req.requester?.status ?? 'unknown'}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex flex-wrap gap-1">
+                          {(req.requested_roles ?? []).map((rk) => (
+                            <span
+                              key={rk}
+                              className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-leaf-green/30 font-mono text-[10px] font-bold text-primary-green dark:text-leaf-green"
+                            >
+                              {rk}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="p-3 max-w-xs text-muted-text dark:text-dark-muted">{req.reason}</td>
+                      <td className="p-3">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            req.status === 'approved'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : req.status === 'rejected'
+                              ? 'bg-red-100 text-maroon'
+                              : req.status === 'cancelled'
+                              ? 'bg-gray-200 text-gray-700'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {req.status}
+                        </span>
+                      </td>
+                      <td className="p-3 text-muted-text dark:text-dark-muted whitespace-nowrap">
+                        {new Date(req.created_at).toLocaleString()}
+                      </td>
+                      <td className="p-3 text-right">
+                        {req.status === 'pending' ? (
+                          <button
+                            type="button"
+                            onClick={() => openReviewDialog(req)}
+                            className="px-3 py-1.5 bg-primary-green hover:bg-leaf-green text-white text-[11px] font-bold rounded transition shadow-sm"
+                          >
+                            Review &amp; Apply Preset
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-muted-text">{req.decision_note || '—'}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Review Access Request Modal (auto-checks matching preset rights) */}
+      {reviewRequest && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-modal overflow-hidden">
+            <div className="p-4 border-b border-gray-200 dark:border-dark-border flex items-center justify-between bg-[#FAF7F0] dark:bg-dark-bg">
+              <div>
+                <h3 className="text-sm font-bold text-charcoal-text dark:text-dark-text">
+                  Review Access Request — {reviewRequest.requester?.email}
+                </h3>
+                <p className="text-[11px] text-muted-text dark:text-dark-muted">
+                  Requested: {(reviewRequest.requested_roles ?? []).join(', ')} (preset permissions pre-checked)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewRequest(null)}
+                className="p-1 text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-4 text-xs">
+              <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border">
+                <span className="font-bold block mb-1">Requester Reason:</span>
+                <p className="text-muted-text dark:text-dark-muted">{reviewRequest.reason}</p>
+              </div>
+
+              {reviewRequest.requester?.status === 'pending' && (
+                <label className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-900 dark:text-amber-200 font-semibold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reviewActivatePending}
+                    onChange={(e) => setReviewActivatePending(e.target.checked)}
+                    className="rounded text-primary-green"
+                  />
+                  <span>Activate pending user account upon approval</span>
+                </label>
+              )}
+
+              <div className="space-y-3">
+                <div className="font-bold text-charcoal-text dark:text-dark-text">
+                  Permissions to Grant ({reviewRights.length} selected)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {Object.entries(groupedCatalog).map(([mod, items]) => (
+                    <div
+                      key={mod}
+                      className="p-3 rounded-lg border border-gray-200 dark:border-dark-border space-y-1.5"
+                    >
+                      <div className="font-bold text-[11px] uppercase text-primary-green dark:text-leaf-green">
+                        {moduleNames[mod] ?? mod}
+                      </div>
+                      {items.map((item) => {
+                        const checked = reviewRights.includes(item.right_code)
+                        return (
+                          <label key={item.right_code} className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setReviewRights((prev) =>
+                                  prev.includes(item.right_code)
+                                    ? prev.filter((r) => r !== item.right_code)
+                                    : [...prev, item.right_code]
+                                )
+                              }
+                              className="rounded text-primary-green"
+                            />
+                            <span className="font-mono text-[11px]">{item.right_code}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Reviewer Note (optional)</label>
+                <input
+                  type="text"
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="Optional note for requester..."
+                  className="w-full p-2 border border-gray-300 dark:border-dark-border rounded-lg bg-white dark:bg-dark-bg"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-gray-200 dark:border-dark-border flex items-center justify-end gap-2 bg-[#FAF7F0] dark:bg-dark-bg">
+              <button
+                type="button"
+                disabled={reviewSubmitting}
+                onClick={() => handleReviewDecision('rejected')}
+                className="px-3.5 py-1.5 border border-maroon text-maroon hover:bg-red-50 rounded-lg text-xs font-bold disabled:opacity-50"
+              >
+                Reject
+              </button>
+              <button
+                type="button"
+                disabled={reviewSubmitting}
+                onClick={() => handleReviewDecision('approved')}
+                className="px-4 py-1.5 bg-primary-green hover:bg-leaf-green text-white rounded-lg text-xs font-bold disabled:opacity-50"
+              >
+                {reviewSubmitting ? 'Saving...' : 'Approve & Grant Rights'}
+              </button>
+            </div>
           </div>
         </div>
       )}

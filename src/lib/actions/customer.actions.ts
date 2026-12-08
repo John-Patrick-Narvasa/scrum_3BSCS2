@@ -19,7 +19,7 @@ import {
   softDeleteCustomer,
   restoreCustomer,
 } from '../../lib/services/customer.service'
-import { getCurrentAuthUserContext } from '../../lib/services/auth.service'
+import { getCurrentAuthUserContext, requireRight } from '../../lib/services/auth.service'
 
 // CUSTOMER CRUD ACTIONS
 // createCustomerAction - require CUST_ADD right; insert new customer record
@@ -30,6 +30,7 @@ export async function createCustomerAction(input: CreateCustomerInput) {
   }
 
   try {
+    await requireRight('CUST_ADD')
     const data = await createCustomer(validation.data)
     revalidatePath('/dashboard/customer')
     return { success: true, data, message: `Customer ${data.custno} created.` }
@@ -49,6 +50,7 @@ export async function updateCustomerAction(input: UpdateCustomerInput) {
   }
 
   try {
+    await requireRight('CUST_EDIT')
     const data = await updateCustomer(validation.data)
     revalidatePath('/dashboard/customer')
     return { success: true, data, message: `Customer ${data.custno} updated.` }
@@ -68,6 +70,7 @@ export async function deleteCustomerAction(input: CustomerNoInput) {
   }
 
   try {
+    await requireRight('CUST_DEL')
     await softDeleteCustomer(validation.data.custNo)
     revalidatePath('/dashboard/customer')
     return { success: true, message: `Customer ${validation.data.custNo} deactivated.` }
@@ -92,6 +95,7 @@ export async function restoreCustomerAction(input: CustomerNoInput) {
     if (role !== 'admin' && role !== 'superadmin') {
       return { success: false, error: 'Only Admin or Superadmin can restore customers.' }
     }
+    await requireRight('CUST_DEL')
 
     await restoreCustomer(validation.data.custNo)
     revalidatePath('/dashboard/customer')

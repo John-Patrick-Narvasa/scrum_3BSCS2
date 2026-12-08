@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { resolveOriginFromHeaders } from '@/lib/utils/origin'
 import {
   decodeGoogleOAuthState,
@@ -125,9 +125,10 @@ export async function GET(request: Request) {
   const lastName = claims?.family_name || nameParts.slice(1).join(' ') || 'User'
 
   const supabase = await createClient()
+  const serviceClient = createServiceClient()
 
   // Check account existence in app_user via SECURITY DEFINER RPC BEFORE inserting anything
-  const { data: statusRows } = await supabase.rpc('check_email_status', {
+  const { data: statusRows } = await serviceClient.rpc('check_email_status', {
     p_email: email,
   })
   const accountRecord = statusRows && statusRows.length > 0 ? statusRows[0] : null

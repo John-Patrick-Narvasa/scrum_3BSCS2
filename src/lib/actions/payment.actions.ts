@@ -5,7 +5,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { getCurrentAuthUserContext, requireRight } from '@/lib/services/auth.service'
 import {
   recordPaymentSchema,
   updatePaymentSchema,
@@ -46,6 +46,7 @@ export async function recordPaymentAction(input: RecordPaymentInput) {
   }
 
   try {
+    await requireRight('PAY_ADD')
     const orNo = await recordPayment(validation.data)
     revalidatePaymentRoutes()
     return {
@@ -69,6 +70,7 @@ export async function updatePaymentAction(input: UpdatePaymentInput) {
   }
 
   try {
+    await requireRight('PAY_EDIT')
     await updatePayment(validation.data)
     revalidatePaymentRoutes()
     return {
@@ -91,6 +93,7 @@ export async function deletePaymentAction(input: PaymentOrNoInput) {
   }
 
   try {
+    await requireRight('PAY_DEL')
     await softDeletePayment(validation.data.orNo)
     revalidatePaymentRoutes()
     return {
@@ -114,6 +117,7 @@ export async function restorePaymentAction(input: PaymentOrNoInput) {
 
   try {
     await assertAdminOrSuperadmin()
+    await requireRight('PAY_DEL')
     await restorePayment(validation.data.orNo)
     revalidatePaymentRoutes()
     return {

@@ -5,7 +5,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { getCurrentAuthUserContext, requireRight } from '@/lib/services/auth.service'
 import {
   createDepartmentSchema,
   updateDepartmentSchema,
@@ -76,6 +76,7 @@ export async function createDepartmentAction(input: CreateDepartmentInput) {
   }
 
   try {
+    await requireRight('DEPT_ADD')
     const data = await createDepartment(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Department ${data.deptcode} created.` }
@@ -92,6 +93,7 @@ export async function updateDepartmentAction(input: UpdateDepartmentInput) {
   }
 
   try {
+    await requireRight('DEPT_EDIT')
     const data = await updateDepartment(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Department ${data.deptcode} updated.` }
@@ -108,6 +110,7 @@ export async function deleteDepartmentAction(input: DepartmentCodeInput) {
   }
 
   try {
+    await requireRight('DEPT_DEL')
     await softDeleteDepartment(validation.data.deptCode)
     revalidateHrRoutes()
     return { success: true, message: `Department ${validation.data.deptCode} deactivated.` }
@@ -124,6 +127,7 @@ export async function restoreDepartmentAction(input: DepartmentCodeInput) {
   }
 
   try {
+    await requireRight('DEPT_DEL')
     await assertAdminOrSuperadmin()
     await restoreDepartment(validation.data.deptCode)
     revalidateHrRoutes()
@@ -143,6 +147,7 @@ export async function createJobAction(input: CreateJobInput) {
   }
 
   try {
+    await requireRight('JOB_ADD')
     const data = await createJob(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Job ${data.jobcode} created.` }
@@ -159,6 +164,7 @@ export async function updateJobAction(input: UpdateJobInput) {
   }
 
   try {
+    await requireRight('JOB_EDIT')
     const data = await updateJob(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Job ${data.jobcode} updated.` }
@@ -175,6 +181,7 @@ export async function deleteJobAction(input: JobCodeInput) {
   }
 
   try {
+    await requireRight('JOB_DEL')
     await softDeleteJob(validation.data.jobCode)
     revalidateHrRoutes()
     return { success: true, message: `Job ${validation.data.jobCode} deactivated.` }
@@ -191,6 +198,7 @@ export async function restoreJobAction(input: JobCodeInput) {
   }
 
   try {
+    await requireRight('JOB_DEL')
     await assertAdminOrSuperadmin()
     await restoreJob(validation.data.jobCode)
     revalidateHrRoutes()
@@ -210,6 +218,7 @@ export async function createEmployeeAction(input: CreateEmployeeInput) {
   }
 
   try {
+    await requireRight('EMP_ADD')
     const data = await createEmployee(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Employee ${data.empno} registered.` }
@@ -226,6 +235,7 @@ export async function updateEmployeeAction(input: UpdateEmployeeInput) {
   }
 
   try {
+    await requireRight('EMP_EDIT')
     const data = await updateEmployee(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Employee ${data.empno} updated.` }
@@ -242,6 +252,7 @@ export async function deleteEmployeeAction(input: EmployeeNoInput) {
   }
 
   try {
+    await requireRight('EMP_DEL')
     await softDeleteEmployee(validation.data.empNo)
     revalidateHrRoutes()
     return { success: true, message: `Employee ${validation.data.empNo} deactivated.` }
@@ -258,6 +269,7 @@ export async function restoreEmployeeAction(input: EmployeeNoInput) {
   }
 
   try {
+    await requireRight('EMP_DEL')
     await assertAdminOrSuperadmin()
     await restoreEmployee(validation.data.empNo)
     revalidateHrRoutes()
@@ -285,6 +297,7 @@ export async function addJobHistoryAction(input: AddJobHistoryInput) {
   }
 
   try {
+    await requireRight('JHIST_ADD')
     const data = await addJobHistory(validation.data)
     revalidateHrRoutes()
     return {
@@ -305,6 +318,7 @@ export async function updateJobHistoryAction(input: UpdateJobHistoryInput) {
   }
 
   try {
+    await requireRight('JHIST_EDIT')
     const data = await updateJobHistory(validation.data)
     revalidateHrRoutes()
     return { success: true, data, message: `Job history updated for ${data.empno}.` }
@@ -321,6 +335,7 @@ export async function deleteJobHistoryAction(input: JobHistoryKeyInput) {
   }
 
   try {
+    await requireRight('JHIST_DEL')
     await softDeleteJobHistory(validation.data)
     revalidateHrRoutes()
     return { success: true, message: `Job history entry deactivated.` }
@@ -337,6 +352,7 @@ export async function restoreJobHistoryAction(input: JobHistoryKeyInput) {
   }
 
   try {
+    await requireRight('JHIST_DEL')
     await assertAdminOrSuperadmin()
     await restoreJobHistory(validation.data)
     revalidateHrRoutes()

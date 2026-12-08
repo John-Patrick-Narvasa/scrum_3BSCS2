@@ -95,6 +95,34 @@ export default function JobHistoryManager({
     salary: '',
   })
 
+  function getRecentHistoryForEmployee(empNo: string) {
+    return initialRecords
+      .filter((r) => r.empno === empNo && !r.is_deleted)
+      .sort((a, b) => (b.effdate || '').localeCompare(a.effdate || ''))
+      .slice(0, 3)
+  }
+
+  function applyEmployeeHistoryPrefill(empNo: string) {
+    const latest = getRecentHistoryForEmployee(empNo)[0]
+    if (latest) {
+      setNewForm((prev) => ({
+        ...prev,
+        empNo,
+        jobCode: latest.jobcode || prev.jobCode,
+        deptCode: latest.deptcode || prev.deptCode,
+        salary: latest.salary !== null && latest.salary !== undefined ? String(latest.salary) : '',
+      }))
+    } else {
+      setNewForm((prev) => ({
+        ...prev,
+        empNo,
+        jobCode: jobs[0]?.jobcode ?? '',
+        deptCode: departments[0]?.deptcode ?? '',
+        salary: '',
+      }))
+    }
+  }
+
   const [editingRecord, setEditingRecord] = useState<HistoryRecord | null>(null)
   const [editForm, setEditForm] = useState({ deptCode: '', salary: '' })
   const [deleteConfirmRecord, setDeleteConfirmRecord] = useState<HistoryRecord | null>(null)
@@ -269,7 +297,10 @@ export default function JobHistoryManager({
         {canAdd && (
           <button
             type="button"
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => {
+              applyEmployeeHistoryPrefill(newForm.empNo || employees[0]?.empno || '')
+              setIsAddModalOpen(true)
+            }}
             className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white text-xs font-bold rounded-lg transition shadow-sm flex items-center gap-1.5 self-start sm:self-center"
           >
             <Plus className="w-4 h-4" />
@@ -670,7 +701,7 @@ export default function JobHistoryManager({
                 </label>
                 <select
                   value={newForm.empNo}
-                  onChange={(e) => setNewForm({ ...newForm, empNo: e.target.value })}
+                  onChange={(e) => applyEmployeeHistoryPrefill(e.target.value)}
                   className="w-full p-2.5 border rounded-lg bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
                   required
                 >
@@ -681,6 +712,38 @@ export default function JobHistoryManager({
                   ))}
                 </select>
               </div>
+
+              {/* History-assisted recent values picker */}
+              {getRecentHistoryForEmployee(newForm.empNo).length > 0 && (
+                <div className="p-2.5 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border space-y-1.5">
+                  <div className="text-[11px] font-bold text-primary-green dark:text-leaf-green">
+                    Recent Values (click to prefill Job, Dept &amp; Salary):
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {getRecentHistoryForEmployee(newForm.empNo).map((hist) => (
+                      <button
+                        key={`${hist.empno}-${hist.jobcode}-${hist.effdate}`}
+                        type="button"
+                        onClick={() =>
+                          setNewForm((prev) => ({
+                            ...prev,
+                            jobCode: hist.jobcode,
+                            deptCode: hist.deptcode,
+                            salary:
+                              hist.salary !== null && hist.salary !== undefined
+                                ? String(hist.salary)
+                                : prev.salary,
+                          }))
+                        }
+                        className="px-2 py-1 rounded bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border hover:border-primary-green text-[11px] font-mono transition"
+                      >
+                        {hist.effdate}: {hist.deptcode}/{hist.jobcode}
+                        {canViewSensitive && hist.salary !== null ? ` (₱${Number(hist.salary).toLocaleString()})` : ''}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

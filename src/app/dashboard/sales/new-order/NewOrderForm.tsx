@@ -2,9 +2,9 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { createSaleAction } from '@/lib/actions/sales.actions'
+import { createSaleAction, getCustomerPreviousOrdersAction } from '@/lib/actions/sales.actions'
 import { getPriceAsOfDateAction } from '@/lib/actions/prod.actions'
-import { Plus, Trash2, ArrowLeft, CheckCircle2, AlertCircle, ShoppingCart } from 'lucide-react'
+import { Plus, Trash2, ArrowLeft, CheckCircle2, AlertCircle, ShoppingCart, History } from 'lucide-react'
 
 interface Props {
   customers: { custno: string; custname: string | null; payterm?: string | null; payterms?: string | null }[]
@@ -35,8 +35,40 @@ export default function NewOrderForm({ customers, employees, products, role, rig
   ])
 
   const [effectivePrices, setEffectivePrices] = useState<Record<string, number>>({})
+  const [previousOrders, setPreviousOrders] = useState<
+    { transno: string; salesdate: string; lines: { prodCode: string; quantity: number }[] }[]
+  >([])
+  const [selectedCopyOrder, setSelectedCopyOrder] = useState('')
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+
+  // Fetch customer's previous orders for history-assisted repeat ordering
+  useEffect(() => {
+    let cancelled = false
+    setSelectedCopyOrder('')
+    if (!header.custNo) {
+      setPreviousOrders([])
+      return
+    }
+    getCustomerPreviousOrdersAction(header.custNo).then((res) => {
+      if (!cancelled && res.success) {
+        setPreviousOrders(res.orders ?? [])
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [header.custNo])
+
+  function handleCopyFromPreviousOrder(transNo: string) {
+    setSelectedCopyOrder(transNo)
+    const found = previousOrders.find((o) => o.transno === transNo)
+    if (!found) return
+    const validLines = found.lines.filter((l) => products.some((p) => p.prodcode === l.prodCode))
+    if (validLines.length > 0) {
+      setLines(validLines)
+    }
+  }
 
   // Dynamically resolve exact effective price in force as of transaction date (get_price_as_of)
   useEffect(() => {
@@ -201,6 +233,29 @@ export default function NewOrderForm({ customers, employees, products, role, rig
           </div>
         </div>
 
+        {/* History-assisted Copy from Previous Order */}
+        {previousOrders.length > 0 && (
+          <div className="p-3 rounded-lg bg-[#FAF7F0] dark:bg-dark-bg border border-gray-200 dark:border-dark-border flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-primary-green dark:text-leaf-green">
+              <History className="w-4 h-4" />
+              <span>Copy from previous order (auto-repriced for {header.salesDate}):</span>
+            </div>
+            <select
+              aria-label="Copy from previous order"
+              value={selectedCopyOrder}
+              onChange={(e) => handleCopyFromPreviousOrder(e.target.value)}
+              className="p-1.5 border border-gray-300 dark:border-dark-border rounded bg-white dark:bg-dark-surface text-xs min-w-[240px]"
+            >
+              <option value="">Select a previous order...</option>
+              {previousOrders.map((o) => (
+                <option key={o.transno} value={o.transno}>
+                  {o.transno} ({o.salesdate}) — {o.lines.length} item(s)
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Order Line Items */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -228,7 +283,9 @@ export default function NewOrderForm({ customers, employees, products, role, rig
           <div className="space-y-2 border border-gray-200 dark:border-dark-border rounded-lg p-3 bg-white dark:bg-dark-surface">
             {lines.map((line, index) => {
               const prod = products.find((p) => p.prodcode === line.prodCode)
-              const unitPrice = effectivePrices[line.prodCode] ?? prod?.currentPrice ?? 0
+              const resolvedPrice = effectivePrices[line.prodCode] ?? prod?.currentPrice
+              const isUnpriced = resolvedPrice === null || resolvedPrice === undefined || resolvedPrice <= 0
+              const unitPrice = resolvedPrice ?? 0
               const lineSubtotal = unitPrice * (Number(line.quantity) || 0)
 
               return (
@@ -261,6 +318,11 @@ export default function NewOrderForm({ customers, employees, products, role, rig
                         )
                       })}
                     </select>
+                    {isUnpriced && line.prodCode && (
+                      <div className="mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        No active price on {header.salesDate} — add a price before saving.
+                      </div>
+                    )}
                   </div>
 
                   <div className="sm:col-span-2">

@@ -1032,10 +1032,10 @@ export default function OrdersManager({
                               )}
                             </td>
                             <td className="p-2.5 text-right font-mono">
-                              ₱{Number(line.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              ₱{Number(line.unitprice ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-charcoal-text dark:text-dark-text">
-                              ₱{Number(line.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              ₱{Number(line.line_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap">
                               {isLineEditing ? (

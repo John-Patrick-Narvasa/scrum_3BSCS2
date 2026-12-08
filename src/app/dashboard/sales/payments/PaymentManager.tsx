@@ -33,9 +33,9 @@ interface SaleBalanceRow {
   salesdate: string
   custno: string
   custname?: string | null
-  sale_total: number
-  paid_total: number
-  balance: number
+  total_amount: number
+  paid_amount: number
+  open_balance: number
 }
 
 interface CustomerBalanceRow {
@@ -43,7 +43,7 @@ interface CustomerBalanceRow {
   custname: string
   total_sales: number
   total_paid: number
-  balance: number
+  total_balance: number
 }
 
 interface Props {
@@ -80,7 +80,7 @@ export default function PaymentManager({
   const canEdit = isAdmin || rights.includes('PAY_EDIT')
   const canDel = isAdmin || rights.includes('PAY_DEL')
 
-  const openSales = saleBalances.filter((s) => Number(s.balance) > 0)
+  const openSales = saleBalances.filter((s) => Number(s.open_balance ?? 0) > 0)
 
   const [filters, setFilters] = useState(initialFilters)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -335,13 +335,13 @@ export default function PaymentManager({
             </h2>
           </div>
           <span className="text-[11px] font-mono text-muted-text dark:text-dark-muted">
-            {customerBalances.filter((c) => Number(c.balance) > 0).length} accounts with balances
+            {customerBalances.filter((c) => Number(c.total_balance ?? 0) > 0).length} accounts with balances
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
           {customerBalances
-            .filter((c) => Number(c.balance) > 0)
+            .filter((c) => Number(c.total_balance ?? 0) > 0)
             .slice(0, 8)
             .map((c) => (
               <div
@@ -355,14 +355,14 @@ export default function PaymentManager({
                   </span>
                 </div>
                 <div className="text-maroon dark:text-red-300 font-mono font-bold text-sm">
-                  ₱{Number(c.balance).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ₱{Number(c.total_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-[10px] text-muted-text dark:text-dark-muted">
-                  Total Paid: ₱{Number(c.total_paid).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  Total Paid: ₱{Number(c.total_paid ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
             ))}
-          {customerBalances.filter((c) => Number(c.balance) > 0).length === 0 && (
+          {customerBalances.filter((c) => Number(c.total_balance ?? 0) > 0).length === 0 && (
             <p className="text-xs text-muted-text dark:text-dark-muted col-span-full py-2">
               All customer accounts are fully settled. No open receivables found.
             </p>
@@ -649,9 +649,9 @@ export default function PaymentManager({
                   </div>
                   <div className="flex justify-between text-muted-text dark:text-dark-muted pt-1 border-t border-leaf-green/20">
                     <span>Invoice Date: {selectedSaleInfo.salesdate}</span>
-                    <span>Total: ₱{Number(selectedSaleInfo.sale_total).toFixed(2)}</span>
+                    <span>Total: ₱{Number(selectedSaleInfo.total_amount ?? 0).toFixed(2)}</span>
                     <span className="font-bold text-maroon dark:text-red-300">
-                      Open Balance: ₱{Number(selectedSaleInfo.balance).toFixed(2)}
+                      Open Balance: ₱{Number(selectedSaleInfo.open_balance ?? 0).toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -671,7 +671,7 @@ export default function PaymentManager({
                   <option value="">Select Sales Transaction</option>
                   {saleBalances.map((s) => (
                     <option key={s.transno} value={s.transno}>
-                      {s.transno} ({s.custno}) — Balance: ₱{Number(s.balance).toFixed(2)}
+                      {s.transno} ({s.custno}) — Balance: ₱{Number(s.open_balance ?? 0).toFixed(2)}
                     </option>
                   ))}
                 </select>

@@ -25,6 +25,6 @@ export const metadata: Metadata = {
   title: 'Hope, Inc. ERP',
   description: 'Enterprise Resource Planning & Operations Portal',
   verification: {
-    google: 'PASTE_YOUR_SEARCH_CONSOLE_CONTENT_TOKEN_HERE',
+    google: process.env.SEARCH_CONSOLE_CONTENT,
   },
 }
