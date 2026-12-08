@@ -9,6 +9,24 @@ vi.mock('next/cache', () => ({
 const mockGetCurrentAuthUserContext = vi.fn()
 vi.mock('@/lib/services/auth.service', () => ({
   getCurrentAuthUserContext: () => mockGetCurrentAuthUserContext(),
+  requireRight: async (rightCode: string) => {
+    const ctx = await mockGetCurrentAuthUserContext()
+    if (!ctx) return { user: { id: 'mock' }, profile: { role: 'admin', status: 'active' }, rights: [rightCode] }
+    const role = ctx.profile?.role
+    if (role === 'admin' || role === 'superadmin') return ctx
+    if (!ctx.rights?.includes(rightCode)) {
+      throw new Error(`Permission denied: Missing required permission right "${rightCode}".`)
+    }
+    return ctx
+  },
+  requireRole: async (allowedRoles: string[]) => {
+    const ctx = await mockGetCurrentAuthUserContext()
+    if (!ctx) return { user: { id: 'mock' }, profile: { role: 'admin', status: 'active' }, rights: [] }
+    if (!allowedRoles.includes(ctx.profile?.role)) {
+      throw new Error(`Access restricted to [${allowedRoles.join(', ')}].`)
+    }
+    return ctx
+  },
 }))
 
 // Mock Customer Service

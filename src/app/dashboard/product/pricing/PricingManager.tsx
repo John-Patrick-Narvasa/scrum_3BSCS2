@@ -45,11 +45,33 @@ export default function PricingManager({
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
+  const initialDefaultProd = initialProdCode || products[0]?.prodcode || ''
+  const getLatestPriceStr = (code: string) => {
+    const latest = initialPrices
+      .filter((p) => p.prodcode === code && !p.is_deleted)
+      .sort((a, b) => (b.effdate || '').localeCompare(a.effdate || ''))[0]
+    return latest ? String(Number(latest.unitprice).toFixed(2)) : ''
+  }
+
   const [newPrice, setNewPrice] = useState({
-    prodCode: initialProdCode || products[0]?.prodcode || '',
+    prodCode: initialDefaultProd,
     effDate: new Date().toISOString().split('T')[0],
-    unitPrice: '',
+    unitPrice: getLatestPriceStr(initialDefaultProd),
   })
+
+  const recentPricesForSelected = useMemo(() => {
+    return initialPrices
+      .filter((p) => p.prodcode === newPrice.prodCode && !p.is_deleted)
+      .sort((a, b) => (b.effdate || '').localeCompare(a.effdate || ''))
+      .slice(0, 3)
+  }, [initialPrices, newPrice.prodCode])
+
+  function adjustNewPricePercent(pct: number) {
+    const base = parseFloat(newPrice.unitPrice) || Number(recentPricesForSelected[0]?.unitprice ?? 0)
+    if (!base || base <= 0) return
+    const next = Math.max(0.01, Math.round(base * (1 + pct / 100) * 100) / 100)
+    setNewPrice((prev) => ({ ...prev, unitPrice: next.toFixed(2) }))
+  }
 
   const [editingKey, setEditingKey] = useState<string | null>(null)
   const [editUnitPrice, setEditUnitPrice] = useState('')
@@ -284,7 +306,14 @@ export default function PricingManager({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select
                 value={newPrice.prodCode}
-                onChange={(e) => setNewPrice({ ...newPrice, prodCode: e.target.value })}
+                onChange={(e) => {
+                  const code = e.target.value
+                  setNewPrice((prev) => ({
+                    ...prev,
+                    prodCode: code,
+                    unitPrice: getLatestPriceStr(code),
+                  }))
+                }}
                 className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
                 required
               >
@@ -311,6 +340,43 @@ export default function PricingManager({
                 required
               />
             </div>
+            {/* History-assisted +/- % adjuster and previous 3 prices */}
+            {recentPricesForSelected.length > 0 && (
+              <div className="space-y-1.5 pt-1 text-[11px]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-muted-text dark:text-dark-muted font-semibold">Adjust:</span>
+                  {[-10, -5, 5, 10].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => adjustNewPricePercent(pct)}
+                      className="px-2 py-0.5 rounded border border-gray-300 dark:border-dark-border hover:border-primary-green bg-[#FAF7F0] dark:bg-dark-bg font-mono font-semibold transition"
+                    >
+                      {pct > 0 ? `+${pct}%` : `${pct}%`}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-muted-text dark:text-dark-muted font-semibold">Previous 3:</span>
+                  {recentPricesForSelected.map((rp) => (
+                    <button
+                      key={`${rp.prodcode}-${rp.effdate}`}
+                      type="button"
+                      onClick={() =>
+                        setNewPrice((prev) => ({
+                          ...prev,
+                          unitPrice: Number(rp.unitprice).toFixed(2),
+                        }))
+                      }
+                      className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-leaf-green/30 font-mono text-primary-green dark:text-leaf-green hover:bg-emerald-100 transition"
+                    >
+                      {rp.effdate}: ₱{Number(rp.unitprice).toFixed(2)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <button
               type="submit"
               className="px-4 py-2 bg-primary-green text-white text-xs font-semibold rounded hover:bg-primary-hover transition shadow-sm"

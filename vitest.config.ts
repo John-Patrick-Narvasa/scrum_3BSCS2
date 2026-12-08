@@ -8,5 +8,8 @@ export default defineConfig({
     globals: true,
     include: ['test/unit/**/*.test.ts'],
     clearMocks: true,
+    env: {
+      OTP_SECRET: 'vitest-unit-otp-secret',
+    },
   },
 })

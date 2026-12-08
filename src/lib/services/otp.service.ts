@@ -6,10 +6,16 @@
 
 import crypto from 'crypto'
 
-const OTP_SECRET =
-  process.env.SUPABASE_JWT_SECRET ||
-  process.env.DATABASE_URL ||
-  'hope-inc-erp-otp-signing-secret'
+const OTP_SECRET_ENV =
+  process.env.OTP_SECRET || process.env.SUPABASE_JWT_SECRET
+
+if (!OTP_SECRET_ENV) {
+  throw new Error(
+    'Missing required OTP_SECRET (or SUPABASE_JWT_SECRET) environment variable.'
+  )
+}
+
+const OTP_SECRET: string = OTP_SECRET_ENV
 
 /**
  * Generates a cryptographically secure 6-digit numeric OTP

@@ -41,8 +41,8 @@ BEGIN
             LOWER(COALESCE(NEW.email, '')),
             COALESCE(NULLIF(NEW.raw_user_meta_data->>'firstname', ''), NULLIF(NEW.raw_user_meta_data->>'first_name', ''), split_part(COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email, 'User'), ' ', 1)),
             COALESCE(NULLIF(NEW.raw_user_meta_data->>'lastname', ''), NULLIF(NEW.raw_user_meta_data->>'last_name', ''), NULLIF(split_part(COALESCE(NEW.raw_user_meta_data->>'full_name', ''), ' ', 2), ''), 'Account'),
-            CASE WHEN LOWER(COALESCE(NEW.email, '')) = 'superadmin@hope.com' THEN 'superadmin'::user_role ELSE 'user'::user_role END,
-            CASE WHEN LOWER(COALESCE(NEW.email, '')) = 'superadmin@hope.com' THEN 'active'::user_status ELSE 'pending'::user_status END
+            CASE WHEN LOWER(COALESCE(NEW.email, '')) = 'superadmin@hope.com' THEN 'superadmin' ELSE 'user' END,
+            CASE WHEN LOWER(COALESCE(NEW.email, '')) = 'superadmin@hope.com' THEN 'active' ELSE 'pending' END
         )
         ON CONFLICT (id) DO UPDATE SET
             email = EXCLUDED.email,

@@ -5,7 +5,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
+import { getCurrentAuthUserContext, requireRight } from '@/lib/services/auth.service'
 import {
   createProductSchema,
   updateProductSchema,
@@ -58,6 +58,7 @@ export async function createProductAction(input: CreateProductInput) {
   }
 
   try {
+    await requireRight('PROD_ADD')
     const data = await createProduct(validation.data)
     revalidateProductRoutes()
     return { success: true, data, message: `Product ${data.prodcode} created.` }
@@ -77,6 +78,7 @@ export async function updateProductAction(input: UpdateProductInput) {
   }
 
   try {
+    await requireRight('PROD_EDIT')
     const data = await updateProduct(validation.data)
     revalidateProductRoutes()
     return { success: true, data, message: `Product ${data.prodcode} updated.` }
@@ -96,6 +98,7 @@ export async function deleteProductAction(input: ProductCodeInput) {
   }
 
   try {
+    await requireRight('PROD_DEL')
     await softDeleteProduct(validation.data.prodCode)
     revalidateProductRoutes()
     return { success: true, message: `Product ${validation.data.prodCode} deactivated.` }
@@ -115,6 +118,7 @@ export async function restoreProductAction(input: ProductCodeInput) {
   }
 
   try {
+    await requireRight('PROD_DEL')
     await assertAdminOrSuperadmin()
     await restoreProduct(validation.data.prodCode)
     revalidateProductRoutes()
@@ -137,6 +141,7 @@ export async function addPriceAction(input: AddPriceInput) {
   }
 
   try {
+    await requireRight('PRICE_ADD')
     await addProductPrice(validation.data)
     revalidateProductRoutes()
     return {
@@ -159,6 +164,7 @@ export async function updatePriceAction(input: UpdatePriceInput) {
   }
 
   try {
+    await requireRight('PRICE_EDIT')
     const data = await updateProductPrice(validation.data)
     revalidateProductRoutes()
     return {
@@ -182,6 +188,7 @@ export async function deletePriceAction(input: PriceHistoryKeyInput) {
   }
 
   try {
+    await requireRight('PRICE_DEL')
     await softDeleteProductPrice(validation.data)
     revalidateProductRoutes()
     return {
@@ -204,6 +211,7 @@ export async function restorePriceAction(input: PriceHistoryKeyInput) {
   }
 
   try {
+    await requireRight('PRICE_DEL')
     await assertAdminOrSuperadmin()
     await restoreProductPrice(validation.data)
     revalidateProductRoutes()

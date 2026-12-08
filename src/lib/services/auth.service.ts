@@ -16,7 +16,7 @@
 //        if correct, updates password.
 // ============================================================================
 import { cache } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { cookies } from 'next/headers'
 import {
   LoginInput,
@@ -105,7 +105,8 @@ export async function authenticateUserCredentials(input: LoginInput) {
     // using the SECURITY DEFINER RPC check_email_status to provide the correct error message
     let accountExists = false
     try {
-      const { data: statusData } = await supabase.rpc('check_email_status', {
+      const serviceClient = createServiceClient()
+      const { data: statusData } = await serviceClient.rpc('check_email_status', {
         p_email: trimmedEmail,
       })
       if (statusData && statusData.length > 0 && statusData[0].exists_in_auth) {
@@ -129,20 +130,19 @@ export async function authenticateUserCredentials(input: LoginInput) {
     .eq('id', data.user.id)
     .maybeSingle()
 
-  // Self-heal / provision profile if missing in public.app_user (e.g. superadmin seeded or direct auth user)
+  // Self-heal / provision profile if missing in public.app_user (always defaults to user + pending)
   if (!profile) {
     const meta = data.user.user_metadata || {}
-    const isSuper = trimmedEmail.includes('superadmin') || trimmedEmail === 'superadmin@hope.com'
     const { data: createdProfile } = await supabase
       .from('app_user')
       .upsert(
         {
           id: data.user.id,
           email: data.user.email ?? trimmedEmail,
-          firstname: meta.firstname || meta.first_name || (isSuper ? 'System' : 'User'),
-          lastname: meta.lastname || meta.last_name || (isSuper ? 'Superadmin' : 'Member'),
-          role: (isSuper ? 'superadmin' : 'user') as 'user' | 'admin' | 'superadmin',
-          status: (isSuper ? 'active' : 'pending') as 'pending' | 'active' | 'blocked',
+          firstname: meta.firstname || meta.first_name || 'User',
+          lastname: meta.lastname || meta.last_name || 'Member',
+          role: 'user' as const,
+          status: 'pending' as const,
         },
         { onConflict: 'id' }
       )
@@ -243,9 +243,9 @@ export async function registerUser(input: RegisterInput, origin: string) {
 // 2. Dispatch 6-digit OTP / recovery link
 // ============================================================================
 export async function checkEmailExists(email: string): Promise<boolean> {
-  const supabase = await createClient()
   try {
-    const { data } = await supabase.rpc('check_email_status', {
+    const serviceClient = createServiceClient()
+    const { data } = await serviceClient.rpc('check_email_status', {
       p_email: email.trim().toLowerCase(),
     })
     return Boolean(data && data.length > 0 && data[0].exists_in_auth)
@@ -360,7 +360,12 @@ export const getCurrentAuthUserContext = cache(async () => {
       Boolean(user.identities?.some((id) => id.provider === 'email'))
   }
 
-  if (previewPreset !== 'ACTUAL' && ROLE_PRESETS[previewPreset] && profile) {
+  if (
+    actualRole === 'superadmin' &&
+    previewPreset !== 'ACTUAL' &&
+    ROLE_PRESETS[previewPreset] &&
+    profile
+  ) {
     const preset = ROLE_PRESETS[previewPreset]
     return {
       user,
