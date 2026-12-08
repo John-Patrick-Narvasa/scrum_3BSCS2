@@ -6,16 +6,19 @@
 
 import crypto from 'crypto'
 
-const OTP_SECRET_ENV =
-  process.env.OTP_SECRET || process.env.SUPABASE_JWT_SECRET
-
-if (!OTP_SECRET_ENV) {
-  throw new Error(
-    'Missing required OTP_SECRET (or SUPABASE_JWT_SECRET) environment variable.'
-  )
+function getOtpSecret(): string {
+  const secret = process.env.OTP_SECRET || process.env.SUPABASE_JWT_SECRET
+  if (!secret) {
+    throw new Error(
+      'Missing required OTP_SECRET (or SUPABASE_JWT_SECRET) environment variable.'
+    )
+  }
+  return secret
 }
 
-const OTP_SECRET: string = OTP_SECRET_ENV
+function getEncryptionKey(): Buffer {
+  return crypto.scryptSync(getOtpSecret(), 'hope_salt', 32)
+}
 
 /**
  * Generates a cryptographically secure 6-digit numeric OTP
@@ -28,7 +31,7 @@ export function generateNumericOtp(): string {
  * Creates an HMAC signature for a payload string
  */
 function signPayload(payload: string): string {
-  return crypto.createHmac('sha256', OTP_SECRET).update(payload).digest('hex')
+  return crypto.createHmac('sha256', getOtpSecret()).update(payload).digest('hex')
 }
 
 export interface PendingRegistrationData {
@@ -41,7 +44,7 @@ export interface PendingRegistrationData {
 }
 
 function hashPassword(password: string): string {
-  return crypto.createHmac('sha256', OTP_SECRET).update(password).digest('hex')
+  return crypto.createHmac('sha256', getOtpSecret()).update(password).digest('hex')
 }
 
 export function encodePendingRegistration(data: {
@@ -57,7 +60,7 @@ export function encodePendingRegistration(data: {
 }): string {
   // We use symmetric encryption (AES-256-GCM) so the password or Google idToken
   // can be retrieved ONLY on successful OTP verification to provision into Supabase Auth.
-  const key = crypto.scryptSync(OTP_SECRET, 'hope_salt', 32)
+  const key = getEncryptionKey()
   const iv = crypto.randomBytes(12)
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
 
@@ -91,11 +94,11 @@ export function decodePendingRegistration(token: string): {
   otp: string
   expiresAt: number
 } | null {
+  const key = getEncryptionKey()
   try {
     const [ivHex, tagHex, encryptedHex] = token.split(':')
     if (!ivHex || !tagHex || !encryptedHex) return null
 
-    const key = crypto.scryptSync(OTP_SECRET, 'hope_salt', 32)
     const iv = Buffer.from(ivHex, 'hex')
     const tag = Buffer.from(tagHex, 'hex')
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv)
