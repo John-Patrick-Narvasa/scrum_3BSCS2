@@ -40,8 +40,9 @@ export default function SetPasswordPage() {
     if (error) {
       setFeedback({ type: 'err', text: error.message })
     } else {
+      await supabase.auth.signOut()
       setFeedback({ type: 'ok', text: 'Password successfully updated! Redirecting to login...' })
-      setTimeout(() => router.push('/auth/login'), 1500)
+      setTimeout(() => router.push('/auth/login?message=Password updated successfully. Please sign in.'), 1500)
     }
   }
 
@@ -83,9 +84,17 @@ export default function SetPasswordPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-charcoal-text dark:text-dark-text mb-1">
-              New Password
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-semibold text-charcoal-text dark:text-dark-text">
+                New Password
+              </label>
+              <Link
+                href="/auth/reset-password"
+                className="text-[11px] font-semibold text-primary-green dark:text-leaf-green hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <div className="relative">
               <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

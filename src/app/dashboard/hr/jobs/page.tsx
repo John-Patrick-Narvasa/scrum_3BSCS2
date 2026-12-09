@@ -3,6 +3,8 @@ import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
 import { hrListQuerySchema } from '@/lib/validations/hr.schema'
 import JobManager from './JobManager'
 
+export const dynamic = 'force-dynamic'
+
 interface PageProps {
   searchParams: Promise<{ q?: string; status?: string; limit?: string }>
 }

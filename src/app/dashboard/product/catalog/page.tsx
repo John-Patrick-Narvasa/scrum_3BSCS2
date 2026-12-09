@@ -3,6 +3,8 @@ import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
 import { prodQuerySchema } from '@/lib/validations/prod.schema'
 import CatalogManager from './CatalogManager'
 
+export const dynamic = 'force-dynamic'
+
 interface PageProps {
   searchParams: Promise<{ q?: string; status?: string; page?: string; limit?: string }>
 }

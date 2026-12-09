@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -40,6 +40,11 @@ export default function PricingManager({
   const canAdd = isAdmin || rights.includes('PRICE_ADD')
   const canEdit = isAdmin || rights.includes('PRICE_EDIT')
   const canDel = isAdmin || rights.includes('PRICE_DEL')
+
+  const [prices, setPrices] = useState(initialPrices)
+  useEffect(() => {
+    setPrices(initialPrices)
+  }, [initialPrices])
 
   const [filterProdCode, setFilterProdCode] = useState(initialProdCode)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
@@ -96,7 +101,7 @@ export default function PricingManager({
   }
 
   const sortedPrices = useMemo(() => {
-    return [...initialPrices].sort((a, b) => {
+    return [...prices].sort((a, b) => {
       let valA: string | number = ''
       let valB: string | number = ''
       if (sortField === 'prodcode') {
@@ -119,7 +124,7 @@ export default function PricingManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialPrices, sortField, sortAsc])
+  }, [prices, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -189,7 +194,16 @@ export default function PricingManager({
     setFeedback(null)
     const res = await restorePriceAction({ prodCode, effDate })
     setFeedback(res.success ? { type: 'ok', text: res.message! } : { type: 'err', text: res.error! })
-    if (res.success) router.refresh()
+    if (res.success) {
+      setPrices((prev) =>
+        status === 'Inactive'
+          ? prev.filter((p) => !(p.prodcode === prodCode && p.effdate === effDate))
+          : prev.map((p) =>
+              p.prodcode === prodCode && p.effdate === effDate ? { ...p, is_deleted: false } : p
+            )
+      )
+      router.refresh()
+    }
   }
 
   async function handleLookupAsOf(e: React.FormEvent) {
@@ -199,7 +213,7 @@ export default function PricingManager({
     if (res.success && 'unitPrice' in res) {
       setLookupResult(
         res.unitPrice !== null && res.unitPrice !== undefined
-          ? `Effective Price for ${lookupForm.prodCode} as of ${lookupForm.asOfDate}: ₱${res.unitPrice.toFixed(
+          ? `Effective Price for ${lookupForm.prodCode} as of ${lookupForm.asOfDate}: $${res.unitPrice.toFixed(
               2
             )}`
           : `No effective price found for ${lookupForm.prodCode} on or before ${lookupForm.asOfDate}.`
@@ -333,7 +347,7 @@ export default function PricingManager({
               <input
                 type="number"
                 step="0.01"
-                placeholder="Unit Price (₱)"
+                placeholder="Unit Price ($)"
                 value={newPrice.unitPrice}
                 onChange={(e) => setNewPrice({ ...newPrice, unitPrice: e.target.value })}
                 className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
@@ -370,7 +384,7 @@ export default function PricingManager({
                       }
                       className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/30 border border-leaf-green/30 font-mono text-primary-green dark:text-leaf-green hover:bg-emerald-100 transition"
                     >
-                      {rp.effdate}: ₱{Number(rp.unitprice).toFixed(2)}
+                      {rp.effdate}: ${Number(rp.unitprice).toFixed(2)}
                     </button>
                   ))}
                 </div>
@@ -517,7 +531,7 @@ export default function PricingManager({
                           className="p-1 border rounded text-xs w-28 bg-white dark:bg-dark-bg"
                         />
                       ) : (
-                        `₱${Number(row.unitprice).toLocaleString(undefined, {
+                        `$${Number(row.unitprice).toLocaleString(undefined, {
                           minimumFractionDigits: 2,
                         })}`
                       )}

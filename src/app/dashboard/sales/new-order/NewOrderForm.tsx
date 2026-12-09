@@ -312,7 +312,7 @@ export default function NewOrderForm({ customers, employees, products, role, rig
                             className={isAlreadyChosen ? 'opacity-30 text-gray-400 bg-gray-100' : ''}
                           >
                             {p.prodcode} — {p.description} {isAlreadyChosen ? '(Already in order — increase quantity)' : ''} (
-                            {pUnitPrice !== null && pUnitPrice !== undefined ? `₱${pUnitPrice.toFixed(2)}/${p.unit}` : 'No price'}
+                            {pUnitPrice !== null && pUnitPrice !== undefined ? `$${pUnitPrice.toFixed(2)}/${p.unit}` : 'No price'}
                             )
                           </option>
                         )
@@ -339,10 +339,10 @@ export default function NewOrderForm({ customers, employees, products, role, rig
 
                   <div className="sm:col-span-3 text-right">
                     <div className="font-mono font-bold text-xs text-primary-green dark:text-leaf-green">
-                      ₱{lineSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${lineSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </div>
                     <div className="text-[10px] font-mono text-muted-text">
-                      @ ₱{unitPrice.toFixed(2)}/{prod?.unit ?? 'unit'}
+                      @ ${unitPrice.toFixed(2)}/{prod?.unit ?? 'unit'}
                     </div>
                   </div>
 
@@ -364,7 +364,7 @@ export default function NewOrderForm({ customers, employees, products, role, rig
             <div className="flex items-center justify-between pt-3 border-t font-semibold">
               <span className="text-muted-text">Estimated Total (Calculated via get_price_as_of):</span>
               <span className="font-mono text-base font-extrabold text-primary-green dark:text-leaf-green">
-                ₱{estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                ${estimatedTotal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
               </span>
             </div>
           </div>

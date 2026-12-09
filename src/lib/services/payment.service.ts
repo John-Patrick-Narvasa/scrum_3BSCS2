@@ -209,7 +209,7 @@ export async function restorePayment(orNo: string) {
 
   if (receiptAmount > openBalance + 0.005) {
     throw new Error(
-      `Cannot restore receipt ${orNo} (₱${receiptAmount.toFixed(2)}): exceeds open balance of ₱${openBalance.toFixed(2)} on ${receipt.transno}.`
+      `Cannot restore receipt ${orNo} ($${receiptAmount.toFixed(2)}): exceeds open balance of $${openBalance.toFixed(2)} on ${receipt.transno}.`
     )
   }
 

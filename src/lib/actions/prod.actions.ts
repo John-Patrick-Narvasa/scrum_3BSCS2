@@ -146,7 +146,7 @@ export async function addPriceAction(input: AddPriceInput) {
     revalidateProductRoutes()
     return {
       success: true,
-      message: `Price ₱${validation.data.unitPrice.toFixed(2)} added for ${validation.data.prodCode} effective ${validation.data.effDate}.`,
+      message: `Price $${validation.data.unitPrice.toFixed(2)} added for ${validation.data.prodCode} effective ${validation.data.effDate}.`,
     }
   } catch (err) {
     return {

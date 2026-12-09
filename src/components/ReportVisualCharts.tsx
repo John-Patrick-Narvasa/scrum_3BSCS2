@@ -184,19 +184,19 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
           <div className="p-3 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 border border-leaf-green/30">
             <span className="text-[10px] font-bold uppercase text-muted-text block">Combined Sales Volume</span>
             <span className="text-base font-extrabold font-mono text-primary-green dark:text-leaf-green">
-              ₱{totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              ${totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
           </div>
           <div className="p-3 rounded-lg bg-emerald-50/40 dark:bg-emerald-950/10 border border-gray-200 dark:border-dark-border">
             <span className="text-[10px] font-bold uppercase text-muted-text block">Payments Collected</span>
             <span className="text-base font-extrabold font-mono text-leaf-green">
-              ₱{totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              ${totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
           </div>
           <div className="p-3 rounded-lg bg-amber-50/60 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
             <span className="text-[10px] font-bold uppercase text-muted-text block">Open Receivables</span>
             <span className="text-base font-extrabold font-mono text-amber-700 dark:text-amber-400">
-              ₱{totalOpen.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              ${totalOpen.toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
             value: Number(r.totalSalesVolume || 0),
             secondary: Number(r.totalPaid || 0),
           }))}
-          formatValue={(v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          formatValue={(v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
         />
       </div>
     )
@@ -241,7 +241,7 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
             label: `${r.prodcode} — ${r.description}`,
             value: Number(r.currentPrice || 0),
           }))}
-          formatValue={(v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          formatValue={(v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
         />
       </div>
     )
@@ -256,7 +256,7 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
             label: `${r.prodcode} — ${r.description}`,
             value: Number(r.totalRevenue || 0),
           }))}
-          formatValue={(v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          formatValue={(v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
         />
         <HorizontalBarChart
           title="Top Products by Units Sold"
@@ -346,7 +346,7 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
                 <g key={ratio}>
                   <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#CBD5E1" strokeDasharray="3 3" />
                   <text x={padX - 6} y={y + 3} textAnchor="end" className="text-[9px] fill-gray-500 font-mono">
-                    ₱{Math.round(ratio * maxSalary).toLocaleString()}
+                    ${Math.round(ratio * maxSalary).toLocaleString()}
                   </text>
                 </g>
               )
@@ -379,7 +379,7 @@ export default function ReportVisualCharts({ reportType, data, className = '' }:
             value: Number(r.saleTotal || 0),
             secondary: Number(r.paidTotal || 0),
           }))}
-          formatValue={(v) => `₱${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          formatValue={(v) => `$${v.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
         />
       </div>
     )

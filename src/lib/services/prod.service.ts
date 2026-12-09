@@ -113,14 +113,46 @@ export async function getProductByCode(prodCode: string) {
   return data
 }
 
+// Generate next product code for a prefix: starts at 000, or increments from highest existing suffix
+export async function getNextProductCodeForPrefix(prefix: string): Promise<string> {
+  const supabase = await createClient()
+  const cleanPrefix = prefix.trim().toUpperCase()
+
+  const { data: existing, error } = await supabase
+    .from('product')
+    .select('prodcode')
+    .ilike('prodcode', `${cleanPrefix}%`)
+
+  if (error) throw new Error(error.message)
+
+  let maxNum = -1
+  let maxWidth = 3
+
+  for (const row of existing ?? []) {
+    const code = (row.prodcode ?? '').toUpperCase()
+    if (!code.startsWith(cleanPrefix)) continue
+    const suffix = code.slice(cleanPrefix.length)
+    if (/^\d+$/.test(suffix)) {
+      const parsed = parseInt(suffix, 10)
+      if (parsed > maxNum) maxNum = parsed
+      if (suffix.length > maxWidth) maxWidth = suffix.length
+    }
+  }
+
+  const nextNum = maxNum < 0 ? 0 : maxNum + 1
+  const allowedWidth = Math.min(maxWidth, Math.max(3, 6 - cleanPrefix.length))
+  return `${cleanPrefix}${String(nextNum).padStart(allowedWidth, '0')}`
+}
+
 // createProduct() - insert new product record with status and stamp
 export async function createProduct(input: CreateProductInput) {
   const supabase = await createClient()
+  const prodCode = await getNextProductCodeForPrefix(input.prefix)
 
   const { data, error } = await supabase
     .from('product')
     .insert({
-      prodcode: input.prodCode,
+      prodcode: prodCode,
       description: input.description,
       unit: input.unit,
     })

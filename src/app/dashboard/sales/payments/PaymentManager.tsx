@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   recordPaymentAction,
@@ -82,6 +82,11 @@ export default function PaymentManager({
 
   const openSales = saleBalances.filter((s) => Number(s.open_balance ?? 0) > 0)
 
+  const [payments, setPayments] = useState(initialPayments)
+  useEffect(() => {
+    setPayments(initialPayments)
+  }, [initialPayments])
+
   const [filters, setFilters] = useState(initialFilters)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
@@ -123,7 +128,7 @@ export default function PaymentManager({
   }
 
   const sortedPayments = useMemo(() => {
-    return [...initialPayments].sort((a, b) => {
+    return [...payments].sort((a, b) => {
       let valA: any = ''
       let valB: any = ''
 
@@ -164,7 +169,7 @@ export default function PaymentManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialPayments, sortField, sortAsc])
+  }, [payments, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -257,7 +262,14 @@ export default function PaymentManager({
     setFeedback(null)
     const res = await restorePaymentAction({ orNo })
     setFeedback(res.success ? { type: 'ok', text: res.message! } : { type: 'err', text: res.error! })
-    if (res.success) router.refresh()
+    if (res.success) {
+      setPayments((prev) =>
+        filters.status === 'Inactive'
+          ? prev.filter((p) => p.orno !== orNo)
+          : prev.map((p) => (p.orno === orNo ? { ...p, is_deleted: false } : p))
+      )
+      router.refresh()
+    }
   }
 
   const renderSortHeader = (label: string, field: SortField) => {
@@ -355,10 +367,10 @@ export default function PaymentManager({
                   </span>
                 </div>
                 <div className="text-maroon dark:text-red-300 font-mono font-bold text-sm">
-                  ₱{Number(c.total_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ${Number(c.total_balance ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-[10px] text-muted-text dark:text-dark-muted">
-                  Total Paid: ₱{Number(c.total_paid ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  Total Paid: ${Number(c.total_paid ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
                 </div>
               </div>
             ))}
@@ -505,7 +517,7 @@ export default function PaymentManager({
                         className="p-1 border border-gray-300 dark:border-dark-border rounded text-xs w-28 bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
                       />
                     ) : (
-                      `₱${Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      `$${Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     )}
                   </td>
                   <td className="p-3">
@@ -649,9 +661,9 @@ export default function PaymentManager({
                   </div>
                   <div className="flex justify-between text-muted-text dark:text-dark-muted pt-1 border-t border-leaf-green/20">
                     <span>Invoice Date: {selectedSaleInfo.salesdate}</span>
-                    <span>Total: ₱{Number(selectedSaleInfo.total_amount ?? 0).toFixed(2)}</span>
+                    <span>Total: ${Number(selectedSaleInfo.total_amount ?? 0).toFixed(2)}</span>
                     <span className="font-bold text-maroon dark:text-red-300">
-                      Open Balance: ₱{Number(selectedSaleInfo.open_balance ?? 0).toFixed(2)}
+                      Open Balance: ${Number(selectedSaleInfo.open_balance ?? 0).toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -671,7 +683,7 @@ export default function PaymentManager({
                   <option value="">Select Sales Transaction</option>
                   {saleBalances.map((s) => (
                     <option key={s.transno} value={s.transno}>
-                      {s.transno} ({s.custno}) — Balance: ₱{Number(s.open_balance ?? 0).toFixed(2)}
+                      {s.transno} ({s.custno}) — Balance: ${Number(s.open_balance ?? 0).toFixed(2)}
                     </option>
                   ))}
                 </select>
@@ -712,7 +724,7 @@ export default function PaymentManager({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block font-semibold text-charcoal-text dark:text-dark-text">
-                    Payment Amount (₱) <span className="text-maroon">*</span>
+                    Payment Amount ($) <span className="text-maroon">*</span>
                   </label>
                   <input
                     type="number"

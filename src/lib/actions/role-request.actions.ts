@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getCurrentAuthUserContext, ROLE_PRESETS } from '@/lib/services/auth.service'
+import { sendEmail } from '@/lib/services/email.service'
 import {
   assertAdminOrSuperadmin,
   approveUserAccount,
@@ -81,6 +82,53 @@ export async function submitRoleRequestAction(input: {
 
     if (error) {
       return { success: false, error: error.message }
+    }
+
+    // Notify active superadmin(s) via email
+    try {
+      const serviceClient = createServiceClient()
+      const { data: superadmins } = await serviceClient
+        .from('app_user')
+        .select('email, firstname, lastname')
+        .eq('role', 'superadmin')
+        .eq('status', 'active')
+
+      const recipients = (superadmins ?? [])
+        .map((s) => s.email)
+        .filter((e): e is string => Boolean(e))
+
+      if (recipients.length > 0) {
+        const requesterName =
+          [ctx.profile.firstname, ctx.profile.lastname].filter(Boolean).join(' ') ||
+          ctx.profile.email
+        const rolesList = parsed.data.requestedRoles.join(', ')
+        await Promise.allSettled(
+          recipients.map((to) =>
+            sendEmail({
+              to,
+              subject: `Hope, Inc. ERP — New Access Request from ${requesterName}`,
+              html: `
+                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e5e7eb; border-radius: 12px; background: #ffffff;">
+                  <h2 style="color: #1F5B34; margin-top: 0;">New Role / Access Request</h2>
+                  <p style="color: #374151; font-size: 14px; line-height: 1.6;">
+                    <strong>${requesterName}</strong> (${ctx.profile.email}) has submitted an access request.
+                  </p>
+                  <p style="color: #374151; font-size: 14px; line-height: 1.6;">
+                    <strong>Requested Role(s):</strong> ${rolesList}<br />
+                    <strong>Reason:</strong> ${parsed.data.reason}
+                  </p>
+                  <p style="color: #6B7280; font-size: 12px;">
+                    Please sign in to Hope, Inc. ERP &rarr; User Management &rarr; Access Requests to review and approve or reject this request.
+                  </p>
+                </div>
+              `,
+              text: `New Access Request from ${requesterName} (${ctx.profile.email})\nRequested Role(s): ${rolesList}\nReason: ${parsed.data.reason}\n\nReview in User Management -> Access Requests.`,
+            })
+          )
+        )
+      }
+    } catch (emailErr) {
+      console.error('[AccessRequest] Superadmin email notification failed:', emailErr)
     }
 
     revalidatePath('/dashboard/settings')

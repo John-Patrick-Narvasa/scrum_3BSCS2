@@ -754,8 +754,10 @@ export async function updatePasswordAction(newPassword: string) {
       return { success: true }
     }
 
-    // Fallback to active session password update (e.g. from settings manager)
+    // Fallback to active session password update (e.g. from settings manager or recovery link)
     await updatePassword(newPassword)
+    const supabase = await createClient()
+    await supabase.auth.signOut()
     return { success: true }
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update password'

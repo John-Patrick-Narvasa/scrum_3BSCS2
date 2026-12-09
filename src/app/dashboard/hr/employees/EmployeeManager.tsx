@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createEmployeeAction,
@@ -8,6 +8,10 @@ import {
   deleteEmployeeAction,
   restoreEmployeeAction,
   getEmployeeTimelineAction,
+  addJobHistoryAction,
+  updateJobHistoryAction,
+  deleteJobHistoryAction,
+  restoreJobHistoryAction,
 } from '@/lib/actions/hr.actions'
 import { Database } from '@/types/database.types'
 import {
@@ -23,6 +27,7 @@ import {
   AlertCircle,
   FileText,
   Calendar,
+  Plus,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
 import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
@@ -33,6 +38,8 @@ interface Props {
   initialEmployees: EmployeeRow[]
   total: number
   canViewSensitive: boolean
+  jobs?: Array<{ jobcode: string; jobdesc: string | null }>
+  departments?: Array<{ deptcode: string; deptname: string | null }>
   role: string
   rights: string[]
   initialQuery: string
@@ -45,6 +52,8 @@ export default function EmployeeManager({
   initialEmployees,
   total,
   canViewSensitive,
+  jobs = [],
+  departments = [],
   role,
   rights,
   initialQuery,
@@ -55,6 +64,14 @@ export default function EmployeeManager({
   const canAdd = isAdmin || rights.includes('EMP_ADD')
   const canEdit = isAdmin || rights.includes('EMP_EDIT')
   const canDel = isAdmin || rights.includes('EMP_DEL')
+  const canAddHist = isAdmin || rights.includes('JHIST_ADD')
+  const canEditHist = isAdmin || rights.includes('JHIST_EDIT')
+  const canDelHist = isAdmin || rights.includes('JHIST_DEL')
+
+  const [employees, setEmployees] = useState(initialEmployees)
+  useEffect(() => {
+    setEmployees(initialEmployees)
+  }, [initialEmployees])
 
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
@@ -76,6 +93,18 @@ export default function EmployeeManager({
     sepDate: string | null
     records: any[]
   } | null>(null)
+  const [histStatusFilter, setHistStatusFilter] = useState<'Active' | 'Inactive' | 'All'>('All')
+  const [histFeedback, setHistFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [isAddHistOpen, setIsAddHistOpen] = useState(false)
+  const [addHistForm, setAddHistForm] = useState({
+    jobCode: jobs[0]?.jobcode ?? '',
+    deptCode: departments[0]?.deptcode ?? '',
+    effDate: new Date().toISOString().split('T')[0],
+    salary: '',
+  })
+  const [editingHistRecord, setEditingHistRecord] = useState<any | null>(null)
+  const [editHistForm, setEditHistForm] = useState({ deptCode: '', salary: '' })
+  const [deletingHistRecord, setDeletingHistRecord] = useState<any | null>(null)
 
   // Forms
   const [newEmp, setNewEmp] = useState({
@@ -111,7 +140,7 @@ export default function EmployeeManager({
 
   // Sorted employees list
   const sortedEmployees = useMemo(() => {
-    return [...initialEmployees].sort((a, b) => {
+    return [...employees].sort((a, b) => {
       let valA: string | number = ''
       let valB: string | number = ''
 
@@ -145,7 +174,7 @@ export default function EmployeeManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialEmployees, sortField, sortAsc])
+  }, [employees, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -265,10 +294,22 @@ export default function EmployeeManager({
     setFeedback(null)
     const res = await restoreEmployeeAction({ empNo })
     setFeedback(res.success ? { type: 'ok', text: res.message! } : { type: 'err', text: res.error! })
-    if (res.success) router.refresh()
+    if (res.success) {
+      setEmployees((prev) =>
+        status === 'Inactive'
+          ? prev.filter((e) => e.empno !== empNo)
+          : prev.map((e) => (e.empno === empNo ? { ...e, is_deleted: false } : e))
+      )
+      router.refresh()
+    }
   }
 
   async function handleInspectTimeline(emp: EmployeeRow) {
+    setHistFeedback(null)
+    setIsAddHistOpen(false)
+    setEditingHistRecord(null)
+    setDeletingHistRecord(null)
+    setHistStatusFilter(isAdmin ? 'All' : 'Active')
     const res = await getEmployeeTimelineAction(emp.empno)
     if (res.success && res.data) {
       setSelectedTimeline({
@@ -279,6 +320,112 @@ export default function EmployeeManager({
       })
     } else {
       setFeedback({ type: 'err', text: res.error || 'Could not load career history' })
+    }
+  }
+
+  async function refreshSelectedTimeline(empNo: string) {
+    const res = await getEmployeeTimelineAction(empNo)
+    if (res.success && res.data) {
+      setSelectedTimeline((prev) =>
+        prev ? { ...prev, records: res.data!.timeline } : prev
+      )
+    }
+    router.refresh()
+  }
+
+  async function handleAddHistSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!selectedTimeline) return
+    setHistFeedback(null)
+    const salaryNum = Number(addHistForm.salary)
+    if (isNaN(salaryNum) || salaryNum < 0) {
+      setHistFeedback({ type: 'err', text: 'Salary must be a valid non-negative number.' })
+      return
+    }
+    const res = await addJobHistoryAction({
+      empNo: selectedTimeline.empNo,
+      jobCode: addHistForm.jobCode,
+      deptCode: addHistForm.deptCode,
+      effDate: addHistForm.effDate,
+      salary: salaryNum,
+    })
+    if (res.success) {
+      setHistFeedback({ type: 'ok', text: res.message || 'Job history entry added.' })
+      setIsAddHistOpen(false)
+      setAddHistForm({
+        jobCode: jobs[0]?.jobcode ?? '',
+        deptCode: departments[0]?.deptcode ?? '',
+        effDate: new Date().toISOString().split('T')[0],
+        salary: '',
+      })
+      await refreshSelectedTimeline(selectedTimeline.empNo)
+    } else {
+      setHistFeedback({
+        type: 'err',
+        text: res.error || (res.errors ? JSON.stringify(res.errors) : 'Failed to add history entry.'),
+      })
+    }
+  }
+
+  async function handleEditHistSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!selectedTimeline || !editingHistRecord) return
+    setHistFeedback(null)
+    const salaryNum = Number(editHistForm.salary)
+    if (isNaN(salaryNum) || salaryNum < 0) {
+      setHistFeedback({ type: 'err', text: 'Salary must be a valid non-negative number.' })
+      return
+    }
+    const res = await updateJobHistoryAction({
+      empNo: selectedTimeline.empNo,
+      jobCode: editingHistRecord.jobcode,
+      effDate: editingHistRecord.effdate,
+      deptCode: editHistForm.deptCode,
+      salary: salaryNum,
+    })
+    if (res.success) {
+      setHistFeedback({ type: 'ok', text: res.message || 'Job history entry updated.' })
+      setEditingHistRecord(null)
+      await refreshSelectedTimeline(selectedTimeline.empNo)
+    } else {
+      setHistFeedback({
+        type: 'err',
+        text: res.error || (res.errors ? JSON.stringify(res.errors) : 'Failed to update history entry.'),
+      })
+    }
+  }
+
+  async function handleDeleteHistConfirm() {
+    if (!selectedTimeline || !deletingHistRecord) return
+    const target = deletingHistRecord
+    setDeletingHistRecord(null)
+    setHistFeedback(null)
+    const res = await deleteJobHistoryAction({
+      empNo: selectedTimeline.empNo,
+      jobCode: target.jobcode,
+      effDate: target.effdate,
+    })
+    if (res.success) {
+      setHistFeedback({ type: 'ok', text: res.message || 'Job history entry deactivated.' })
+      await refreshSelectedTimeline(selectedTimeline.empNo)
+    } else {
+      setHistFeedback({ type: 'err', text: res.error || 'Failed to deactivate history entry.' })
+    }
+  }
+
+  async function handleRestoreHist(record: any) {
+    if (!selectedTimeline) return
+    setHistFeedback(null)
+    const res = await restoreJobHistoryAction({
+      empNo: selectedTimeline.empNo,
+      jobCode: record.jobcode,
+      effDate: record.effdate,
+    })
+    if (res.success) {
+      setHistFeedback({ type: 'ok', text: res.message || 'Job history entry restored.' })
+      await refreshSelectedTimeline(selectedTimeline.empNo)
+    } else {
+      setHistFeedback({ type: 'err', text: res.error || 'Failed to restore history entry.' })
     }
   }
 
@@ -834,109 +981,455 @@ export default function EmployeeManager({
         </div>
       )}
 
-      {/* MODAL 4: Career Job History Modal */}
+      {/* MODAL 4: Merged Job History Modal (Table + Actions + Admin-only Status/Stamp) */}
       {selectedTimeline && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+          <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-dark-border flex items-center justify-between bg-[#FAF7F0] dark:bg-dark-bg">
-              <div className="flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-purple-600" />
-                <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
-                  Career Job History: {selectedTimeline.empName}
-                </h2>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-gray-200 dark:bg-dark-border font-bold">
-                  {selectedTimeline.empNo}
-                </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-5 h-5 text-primary-green dark:text-leaf-green" />
+                  <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
+                    Job History — {selectedTimeline.empNo}
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-text dark:text-dark-muted mt-0.5">
+                  {selectedTimeline.empName}
+                  {selectedTimeline.sepDate ? ` • Separated: ${selectedTimeline.sepDate}` : ''}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedTimeline(null)}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                aria-label="Close Job History"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
-              {selectedTimeline.records.length === 0 ? (
-                <div className="p-8 text-center text-xs text-muted-text">
-                  No historical promotions or transfers recorded for this employee.
+            {/* Toolbar: Status Tabs (Admin Only) & + Add History */}
+            <div className="px-4 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 dark:border-dark-border">
+              {isAdmin ? (
+                <div className="flex items-center gap-1 bg-gray-100 dark:bg-dark-bg p-1 rounded-lg text-xs font-semibold">
+                  {(['Active', 'Inactive', 'All'] as const).map((tab) => {
+                    const count =
+                      tab === 'All'
+                        ? selectedTimeline.records.length
+                        : tab === 'Active'
+                        ? selectedTimeline.records.filter((r) => !r.is_deleted).length
+                        : selectedTimeline.records.filter((r) => r.is_deleted).length
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setHistStatusFilter(tab)}
+                        className={`px-3 py-1 rounded-md transition ${
+                          histStatusFilter === tab
+                            ? 'bg-white dark:bg-dark-surface text-primary-green dark:text-leaf-green shadow-sm'
+                            : 'text-muted-text hover:text-charcoal-text dark:hover:text-dark-text'
+                        }`}
+                      >
+                        {tab} ({count})
+                      </button>
+                    )
+                  })}
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {(() => {
-                    const statusMap = computeCareerPositionStatuses(
-                      selectedTimeline.records.map((r) => ({
-                        empno: selectedTimeline.empNo,
-                        effdate: r.effdate,
-                        jobcode: r.jobcode,
-                        is_deleted: r.is_deleted,
-                        sepdate: selectedTimeline.sepDate,
-                      }))
-                    )
-                    return selectedTimeline.records.map((item, idx) => {
-                      const posStatus =
-                        item.careerStatus ||
-                        statusMap.get(`${selectedTimeline.empNo}|${item.jobcode}|${item.effdate}`) ||
-                        'past'
-                      const isCurrent = posStatus === 'current'
-                      const isLatestSep = posStatus === 'latest_separated'
-                      return (
-                        <div
-                          key={idx}
-                          className={`p-3.5 border rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs ${
-                            isCurrent
-                              ? 'border-primary-green bg-emerald-50/60 dark:bg-emerald-950/25 ring-1 ring-primary-green/30'
-                              : isLatestSep
-                              ? 'border-amber-400 bg-amber-50/50 dark:bg-amber-950/20'
-                              : 'border-gray-200 dark:border-dark-border bg-gray-50/60 dark:bg-dark-bg/60'
-                          }`}
-                        >
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono font-bold text-primary-green dark:text-leaf-green">
-                                {item.jobcode}
-                              </span>
-                              <span className="font-semibold text-charcoal-text dark:text-dark-text">
-                                {item.job?.jobdesc || 'Job Specification'}
-                              </span>
-                              {posStatus === 'current' && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-active">
-                                  ★ Current Role
-                                </span>
-                              )}
-                              {posStatus === 'latest_separated' && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold badge-pending">
-                                  Latest Held (Separated {selectedTimeline.sepDate})
-                                </span>
-                              )}
-                              {posStatus === 'scheduled' && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                  Scheduled
-                                </span>
-                              )}
-                              {posStatus === 'past' && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text">
-                                  Past Role
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-muted-text flex items-center gap-2">
-                              <span>Dept: {item.deptcode} ({item.department?.deptname || 'Department'})</span>
-                              <span>•</span>
-                              <span>Effective: <strong>{item.effdate}</strong></span>
-                            </div>
-                          </div>
+                <div />
+              )}
 
-                          <div className="font-mono font-bold text-xs bg-white dark:bg-dark-surface px-3 py-1 rounded border border-gray-200 dark:border-dark-border self-start sm:self-auto">
-                            Salary: {item.salary !== null ? `₱${Number(item.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '••••••'}
-                          </div>
-                        </div>
-                      )
+              {canAddHist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistFeedback(null)
+                    setEditingHistRecord(null)
+                    setDeletingHistRecord(null)
+                    setAddHistForm({
+                      jobCode: jobs[0]?.jobcode ?? '',
+                      deptCode: departments[0]?.deptcode ?? '',
+                      effDate: new Date().toISOString().split('T')[0],
+                      salary: '',
                     })
-                  })()}
+                    setIsAddHistOpen((prev) => !prev)
+                  }}
+                  className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white text-xs font-bold rounded-lg transition shadow-sm inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add History</span>
+                </button>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+              {/* Modal Feedback */}
+              {histFeedback && (
+                <div
+                  role="alert"
+                  className={`p-3 rounded-lg text-xs border flex items-center gap-2 ${
+                    histFeedback.type === 'ok'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
+                      : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
+                  }`}
+                >
+                  {histFeedback.type === 'ok' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
+                  )}
+                  <span>{histFeedback.text}</span>
                 </div>
               )}
+
+              {/* Inline Add Job History Form */}
+              {isAddHistOpen && canAddHist && (
+                <form
+                  onSubmit={handleAddHistSubmit}
+                  className="p-4 rounded-lg border border-primary-green/30 bg-[#FAF7F0] dark:bg-dark-bg space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-charcoal-text dark:text-dark-text">
+                      Add Promotion / Salary History Entry
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsAddHistOpen(false)}
+                      className="text-muted-text hover:text-charcoal-text"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Effective Date</label>
+                      <input
+                        type="date"
+                        value={addHistForm.effDate}
+                        onChange={(e) => setAddHistForm({ ...addHistForm, effDate: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Job Title</label>
+                      <select
+                        value={addHistForm.jobCode}
+                        onChange={(e) => setAddHistForm({ ...addHistForm, jobCode: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface"
+                        required
+                      >
+                        {jobs.map((j) => (
+                          <option key={j.jobcode} value={j.jobcode}>
+                            {j.jobcode} — {j.jobdesc}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Department</label>
+                      <select
+                        value={addHistForm.deptCode}
+                        onChange={(e) => setAddHistForm({ ...addHistForm, deptCode: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface"
+                        required
+                      >
+                        {departments.map((d) => (
+                          <option key={d.deptcode} value={d.deptcode}>
+                            {d.deptcode} — {d.deptname}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Salary ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="e.g. 52000"
+                        value={addHistForm.salary}
+                        onChange={(e) => setAddHistForm({ ...addHistForm, salary: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface font-mono"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddHistOpen(false)}
+                      className="px-3 py-1.5 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-surface"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold"
+                    >
+                      Save Entry
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Inline Edit Job History Form */}
+              {editingHistRecord && canEditHist && (
+                <form
+                  onSubmit={handleEditHistSubmit}
+                  className="p-4 rounded-lg border border-leaf-green/40 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-3 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-bold text-charcoal-text dark:text-dark-text">
+                      Edit History Entry ({editingHistRecord.effdate} • {editingHistRecord.jobcode})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setEditingHistRecord(null)}
+                      className="text-muted-text hover:text-charcoal-text"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">Department</label>
+                      <select
+                        value={editHistForm.deptCode}
+                        onChange={(e) => setEditHistForm({ ...editHistForm, deptCode: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface"
+                        required
+                      >
+                        {departments.map((d) => (
+                          <option key={d.deptcode} value={d.deptcode}>
+                            {d.deptcode} — {d.deptname}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Salary ($)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={editHistForm.salary}
+                        onChange={(e) => setEditHistForm({ ...editHistForm, salary: e.target.value })}
+                        className="w-full p-2 border rounded-lg bg-white dark:bg-dark-surface font-mono"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingHistRecord(null)}
+                      className="px-3 py-1.5 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-surface"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold"
+                    >
+                      Update Entry
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Inline Soft-Delete Confirmation */}
+              {deletingHistRecord && canDelHist && (
+                <div className="p-4 rounded-lg border border-maroon/40 bg-red-50/70 dark:bg-red-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-2 text-maroon dark:text-red-300 font-semibold">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>
+                      Soft-delete job history entry ({deletingHistRecord.effdate} • {deletingHistRecord.jobcode})?
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => setDeletingHistRecord(null)}
+                      className="px-3 py-1.5 border rounded-lg font-semibold bg-white dark:bg-dark-surface"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteHistConfirm}
+                      className="px-3 py-1.5 bg-maroon hover:bg-red-800 text-white rounded-lg font-bold"
+                    >
+                      Yes, Soft Delete
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Job History Table */}
+              {(() => {
+                const visibleRecords = selectedTimeline.records.filter((r) => {
+                  if (!isAdmin) return !r.is_deleted
+                  if (histStatusFilter === 'Active') return !r.is_deleted
+                  if (histStatusFilter === 'Inactive') return Boolean(r.is_deleted)
+                  return true
+                })
+
+                if (visibleRecords.length === 0) {
+                  return (
+                    <div className="p-8 text-center text-xs text-muted-text border border-dashed border-gray-200 dark:border-dark-border rounded-lg">
+                      No job history records match this view.
+                    </div>
+                  )
+                }
+
+                const statusMap = computeCareerPositionStatuses(
+                  selectedTimeline.records.map((r) => ({
+                    empno: selectedTimeline.empNo,
+                    effdate: r.effdate,
+                    jobcode: r.jobcode,
+                    is_deleted: r.is_deleted,
+                    sepdate: selectedTimeline.sepDate,
+                  }))
+                )
+
+                return (
+                  <div className="overflow-x-auto border border-gray-200 dark:border-dark-border rounded-lg">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border text-[11px] font-bold uppercase tracking-wider text-muted-text dark:text-dark-muted">
+                          <th className="p-3">Eff Date</th>
+                          <th className="p-3">Job</th>
+                          <th className="p-3">Department</th>
+                          <th className="p-3 text-right">Salary</th>
+                          {isAdmin && <th className="p-3">Status</th>}
+                          {isAdmin && <th className="p-3">Stamp</th>}
+                          {(canEditHist || canDelHist) && <th className="p-3 text-right">Actions</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100 dark:divide-dark-border">
+                        {visibleRecords.map((item) => {
+                          const posStatus =
+                            item.careerStatus ||
+                            statusMap.get(`${selectedTimeline.empNo}|${item.jobcode}|${item.effdate}`) ||
+                            'past'
+                          const isDeleted = Boolean(item.is_deleted)
+                          return (
+                            <tr
+                              key={`${item.empno}-${item.jobcode}-${item.effdate}`}
+                              className={
+                                isDeleted
+                                  ? 'bg-red-50/50 dark:bg-red-950/15 text-muted-text'
+                                  : 'hover:bg-gray-50/80 dark:hover:bg-dark-bg/50'
+                              }
+                            >
+                              <td className="p-3 font-mono font-semibold whitespace-nowrap">
+                                <div>{item.effdate}</div>
+                                {posStatus === 'current' && !isDeleted && (
+                                  <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold badge-active">
+                                    Current
+                                  </span>
+                                )}
+                                {posStatus === 'latest_separated' && !isDeleted && (
+                                  <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold badge-pending">
+                                    Latest (Sep)
+                                  </span>
+                                )}
+                                {posStatus === 'scheduled' && !isDeleted && (
+                                  <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                    Scheduled
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <span className="font-mono font-bold text-primary-green dark:text-leaf-green">
+                                  {item.jobcode}
+                                </span>
+                                {item.job?.jobdesc ? ` — ${item.job.jobdesc}` : ''}
+                              </td>
+                              <td className="p-3">
+                                <span className="font-mono font-semibold">{item.deptcode}</span>
+                                {item.department?.deptname ? ` — ${item.department.deptname}` : ''}
+                              </td>
+                              <td className="p-3 text-right font-mono font-bold whitespace-nowrap">
+                                {canViewSensitive && item.salary !== null
+                                  ? `$${Number(item.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                                  : '••••••'}
+                              </td>
+                              {isAdmin && (
+                                <td className="p-3 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                      isDeleted ? 'badge-inactive' : 'badge-active'
+                                    }`}
+                                  >
+                                    {isDeleted ? 'Inactive' : 'Active'}
+                                  </span>
+                                </td>
+                              )}
+                              {isAdmin && (
+                                <td className="p-3 text-[11px] font-mono text-muted-text dark:text-dark-muted">
+                                  {item.stamp || '-'}
+                                </td>
+                              )}
+                              {(canEditHist || canDelHist) && (
+                                <td className="p-3 text-right whitespace-nowrap space-x-1">
+                                  {canEditHist && !isDeleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIsAddHistOpen(false)
+                                        setDeletingHistRecord(null)
+                                        setEditingHistRecord(item)
+                                        setEditHistForm({
+                                          deptCode: item.deptcode,
+                                          salary: item.salary !== null ? String(item.salary) : '',
+                                        })
+                                      }}
+                                      className="p-1.5 text-leaf-green hover:text-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 rounded transition"
+                                      title="Edit History Entry"
+                                      aria-label="Edit History Entry"
+                                    >
+                                      <Pencil className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                  {canDelHist && !isDeleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIsAddHistOpen(false)
+                                        setEditingHistRecord(null)
+                                        setDeletingHistRecord(item)
+                                      }}
+                                      className="p-1.5 text-maroon hover:text-red-800 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
+                                      title="Delete History Entry"
+                                      aria-label="Delete History Entry"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                  {canDelHist && isDeleted && isAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRestoreHist(item)}
+                                      className="p-1.5 text-banana-gold hover:text-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded transition"
+                                      title="Restore History Entry"
+                                      aria-label="Restore History Entry"
+                                    >
+                                      <RotateCcw className="w-4 h-4" />
+                                    </button>
+                                  )}
+                                </td>
+                              )}
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              })()}
             </div>
 
             <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg flex justify-end">
