@@ -32,7 +32,7 @@
 
 ## 1. Project Purpose & Architecture
 
-**Hope, Inc. ERP** is a modern, enterprise-grade Enterprise Resource Planning system designed for the fictitious corporation **Hope, Inc.** The portal unifies customer relationship management, catalog and pricing management, human resources, sales orders, billing and payment reconciliation, and administrative governance into a single, cohesive architecture.
+**Hope, Inc. ERP** is a modern, database-driven Enterprise Resource Planning web portal designed for the fictitious small business **Hope, Inc.** Instead of relying on separate spreadsheets per department, the system unifies customer relationship management, product catalog and pricing history, human resources, sales orders, billing and payment reconciliation, read-only reporting, and administrative governance against a single PostgreSQL database.
 
 ### Core Architectural Tenets
 1. **Traceability & Audit Logging:** Every business operation writes a tamper-evident audit trail (`audit_log`) and automatically records formatted actor/timestamp stamps via PostgreSQL triggers.
@@ -56,12 +56,13 @@
   1. *Email verification:* Verifies account existence and dispatches a 6-digit OTP.
   2. *OTP verification:* Enforces 60-second expiration with instant resend.
   3. *Password update:* Validates complexity and updates password, redirecting cleanly to sign-in.
-- **In-App Password Management:** Authenticated users can change credentials from Settings with current password verification and a direct **"Forgot Password?"** link.
+- **In-App Password Management:** Authenticated users can change credentials from Settings with current password verification and a direct **"Forgot Password?"** link, and the **Set Password** screen also provides a **"Forgot password?"** link to `/auth/reset-password`.
+- **Access Request Notifications:** Users can request elevated module/role access from Settings, which notifies active **Superadmin** accounts both in-app and via email.
 
 ### Operational Subsystems
-- **Customer Management:** Directory of client records, search/filtering, payment term assignments, and safe soft-deletes.
-- **Product Master & Price History:** Catalog management, append-only price history rows, and transactional `get_price_as_of` effective pricing functions.
-- **Human Resources (HR):** Departments, Job classifications, Employee rosters, and detailed Job History career timelines.
+- **Customer Management:** Directory of client records, search/filtering, payment term assignments, and safe soft-deletes with instant restore.
+- **Product Master & Price History:** Prefix-based SKU auto-numbering (starting at `000` per new prefix or incrementing from the last suffix), append-only price history rows, USD (`$`) currency formatting, and transactional `get_price_as_of` effective pricing functions.
+- **Human Resources (HR):** Departments, Job classifications, Employee rosters, and a merged **Job History** modal on each employee (showing career/salary history, actions, and admin-only Status & Stamp).
 - **Sales & Orders:** Multi-line order creation, atomic header + line writes, and auto-generated sequence primary keys.
 - **Receipts & Payments:** Open balance assertions, row-locked payment postings, and official receipt logging.
 - **Analytics & Reports:** Executive summaries, top customers, product sales metrics, and staff rosters gated by granular report codes.
