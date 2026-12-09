@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createCustomerAction,
@@ -52,6 +52,11 @@ export default function CustomerManager({
   const canEdit = isAdmin || rights.includes('CUST_EDIT')
   const canDel = isAdmin || rights.includes('CUST_DEL')
 
+  const [customers, setCustomers] = useState(initialCustomers)
+  useEffect(() => {
+    setCustomers(initialCustomers)
+  }, [initialCustomers])
+
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [feedback, setFeedback] = useState<{
@@ -93,7 +98,7 @@ export default function CustomerManager({
   }
 
   const sortedCustomers = useMemo(() => {
-    return [...initialCustomers].sort((a, b) => {
+    return [...customers].sort((a, b) => {
       let valA: string = ''
       let valB: string = ''
 
@@ -121,7 +126,7 @@ export default function CustomerManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialCustomers, sortField, sortAsc])
+  }, [customers, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -203,7 +208,14 @@ export default function CustomerManager({
         ? { type: 'ok', text: res.message! }
         : { type: 'err', text: res.error || 'Restore failed' }
     )
-    if (res.success) router.refresh()
+    if (res.success) {
+      setCustomers((prev) =>
+        status === 'Inactive'
+          ? prev.filter((c) => c.custno !== custNo)
+          : prev.map((c) => (c.custno === custNo ? { ...c, is_deleted: false } : c))
+      )
+      router.refresh()
+    }
   }
 
   return (

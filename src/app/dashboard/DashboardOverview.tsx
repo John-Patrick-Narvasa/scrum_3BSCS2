@@ -463,7 +463,7 @@ export default function DashboardOverview({
               </span>
               <div className="text-2xl sm:text-3xl font-extrabold text-charcoal-text dark:text-dark-text tracking-tight">
                 {canViewFinance
-                  ? `₱${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                  ? `$${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                   : 'N/A'}
               </div>
               <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 pt-0.5">
@@ -661,7 +661,7 @@ export default function DashboardOverview({
               <div>
                 <span className="text-muted-text dark:text-dark-muted">Period Revenue: </span>
                 <span className="font-bold text-primary-green dark:text-leaf-green">
-                  ₱{periodRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ${periodRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
               <div className="hidden sm:block text-gray-300 dark:text-gray-700">•</div>
@@ -673,7 +673,7 @@ export default function DashboardOverview({
               <div>
                 <span className="text-muted-text dark:text-dark-muted">Avg Order: </span>
                 <span className="font-bold text-banana-gold">
-                  ₱{avgOrderValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  ${avgOrderValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
@@ -704,7 +704,7 @@ export default function DashboardOverview({
                       strokeWidth="1"
                     />
                     <text x={paddingX - 6} y={yVal + 3} textAnchor="end" className="text-[9px] fill-gray-400 dark:fill-gray-500 font-mono">
-                      ₱{labelVal}
+                      ${labelVal}
                     </text>
                   </g>
                 )
@@ -775,7 +775,7 @@ export default function DashboardOverview({
                   {points[hoveredIndex].subLabel || points[hoveredIndex].label}
                 </div>
                 <div>
-                  Revenue: ₱{points[hoveredIndex].revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  Revenue: ${points[hoveredIndex].revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </div>
                 <div className="text-[10px] text-gray-300">
                   Orders: {points[hoveredIndex].orders} transactions
@@ -947,7 +947,7 @@ export default function DashboardOverview({
                             <span>{p.description}</span>
                           </div>
                           <div className="font-mono font-bold text-primary-green dark:text-leaf-green shrink-0">
-                            ₱{p.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                            ${p.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -1029,13 +1029,13 @@ export default function DashboardOverview({
                     </div>
                     <div className="flex items-center justify-between text-[11px] font-mono">
                       <span className="text-primary-green dark:text-leaf-green font-bold">
-                        Sales: ₱{c.total_sales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        Sales: ${c.total_sales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </span>
                       <span className="text-muted-text">
-                        Paid: ₱{c.total_paid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        Paid: ${c.total_paid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </span>
                       <span className={c.total_balance > 0 ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-emerald-600'}>
-                        Bal: ₱{c.total_balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        Bal: ${c.total_balance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>

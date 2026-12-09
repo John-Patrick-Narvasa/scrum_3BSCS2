@@ -597,7 +597,7 @@ export default function JobHistoryManager({
 
                     <td className="p-3 text-right font-mono font-semibold text-charcoal-text dark:text-dark-text">
                       {canViewSensitive && r.salary !== null ? (
-                        `₱${Number(r.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                        `$${Number(r.salary).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
                       ) : (
                         <span className="text-gray-400 font-normal italic">Masked</span>
                       )}
@@ -738,7 +738,7 @@ export default function JobHistoryManager({
                         className="px-2 py-1 rounded bg-white dark:bg-dark-surface border border-gray-300 dark:border-dark-border hover:border-primary-green text-[11px] font-mono transition"
                       >
                         {hist.effdate}: {hist.deptcode}/{hist.jobcode}
-                        {canViewSensitive && hist.salary !== null ? ` (₱${Number(hist.salary).toLocaleString()})` : ''}
+                        {canViewSensitive && hist.salary !== null ? ` ($${Number(hist.salary).toLocaleString()})` : ''}
                       </button>
                     ))}
                   </div>
@@ -799,7 +799,7 @@ export default function JobHistoryManager({
 
                 <div>
                   <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                    Monthly Salary (₱)
+                    Monthly Salary ($)
                   </label>
                   <input
                     type="number"
@@ -909,7 +909,7 @@ export default function JobHistoryManager({
 
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Monthly Salary (₱)
+                  Monthly Salary ($)
                 </label>
                 <input
                   type="number"

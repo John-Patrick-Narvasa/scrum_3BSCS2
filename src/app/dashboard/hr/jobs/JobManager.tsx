@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createJobAction,
@@ -53,6 +53,11 @@ export default function JobManager({
   const canEdit = isAdmin || rights.includes('JOB_EDIT')
   const canDel = isAdmin || rights.includes('JOB_DEL')
 
+  const [jobs, setJobs] = useState(initialJobs)
+  useEffect(() => {
+    setJobs(initialJobs)
+  }, [initialJobs])
+
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; details?: string } | null>(null)
@@ -79,7 +84,7 @@ export default function JobManager({
   }
 
   const sortedJobs = useMemo(() => {
-    return [...initialJobs].sort((a, b) => {
+    return [...jobs].sort((a, b) => {
       let valA: string = ''
       let valB: string = ''
 
@@ -101,7 +106,7 @@ export default function JobManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialJobs, sortField, sortAsc])
+  }, [jobs, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -173,6 +178,11 @@ export default function JobManager({
     const res = await restoreJobAction({ jobCode })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
+      setJobs((prev) =>
+        status === 'Inactive'
+          ? prev.filter((j) => j.jobcode !== jobCode)
+          : prev.map((j) => (j.jobcode === jobCode ? { ...j, is_deleted: false } : j))
+      )
       router.refresh()
     } else {
       setFeedback({ type: 'err', text: res.error! })

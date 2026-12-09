@@ -80,12 +80,6 @@ export const SUBSYSTEM_NAVIGATION: NavSubsystem[] = [
         icon: Briefcase,
         requiredAnyRights: ['JOB_VIEW', 'JOB_ADD', 'JOB_EDIT', 'JOB_DEL'],
       },
-      {
-        label: 'Career & Salary History',
-        href: '/dashboard/hr/history',
-        icon: History,
-        requiredAnyRights: ['JHIST_VIEW', 'JHIST_ADD', 'JHIST_EDIT', 'JHIST_DEL'],
-      },
     ],
   },
   {

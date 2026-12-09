@@ -587,13 +587,13 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                       <td className="p-3 font-mono">{row.payterms}</td>
                       <td className="p-3 text-right font-mono">{row.orderCount}</td>
                       <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
-                        ₱{row.totalSalesVolume.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.totalSalesVolume.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="p-3 text-right font-mono text-emerald-700 dark:text-emerald-400">
-                        ₱{row.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="p-3 text-right font-mono font-semibold text-amber-700 dark:text-amber-400">
-                        ₱{row.openBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.openBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
                   ))}
@@ -631,7 +631,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                       <td className="p-3 font-mono">{row.unit}</td>
                       <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
                         {row.currentPrice !== null
-                          ? `₱${row.currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
+                          ? `$${row.currentPrice.toLocaleString(undefined, { minimumFractionDigits: 2 })}`
                           : 'No active rate'}
                       </td>
                       <td className="p-3 font-mono text-muted-text">{row.effectiveDate || '-'}</td>
@@ -666,7 +666,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                       <td className="p-3 text-right font-mono font-semibold">{row.totalQuantity}</td>
                       <td className="p-3 text-right font-mono">{row.transactionCount}</td>
                       <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
-                        ₱{row.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.totalRevenue.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
                   ))}
@@ -794,7 +794,7 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                               <span className="font-mono text-muted-text">{h.deptcode}</span> — {h.deptname}
                             </td>
                             <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
-                              ₱{h.salary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                              ${h.salary.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                             </td>
                           </tr>
                         )
@@ -836,10 +836,10 @@ export default function ReportsManager({ employees, effectiveRole, rights, dateB
                       </td>
                       <td className="p-3">{row.salesperson}</td>
                       <td className="p-3 text-right font-mono font-bold text-primary-green dark:text-leaf-green">
-                        ₱{row.saleTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.saleTotal.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                       <td className="p-3 text-right font-mono font-semibold text-amber-700 dark:text-amber-400">
-                        ₱{row.openBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                        ${row.openBalance.toLocaleString(undefined, { minimumFractionDigits: 2 })}
                       </td>
                     </tr>
                   ))}

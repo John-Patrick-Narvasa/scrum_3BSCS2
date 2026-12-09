@@ -7,6 +7,8 @@ import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
 import { paymentQuerySchema } from '@/lib/validations/payment.schema'
 import PaymentManager from './PaymentManager'
 
+export const dynamic = 'force-dynamic'
+
 interface PageProps {
   searchParams: Promise<{
     transNo?: string

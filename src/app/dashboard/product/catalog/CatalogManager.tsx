@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createProductAction,
@@ -66,6 +66,11 @@ export default function CatalogManager({
   const canDel = isAdmin || rights.includes('PROD_DEL')
   const canAddPrice = isAdmin || rights.includes('PRICE_ADD')
 
+  const [products, setProducts] = useState(initialProducts)
+  useEffect(() => {
+    setProducts(initialProducts)
+  }, [initialProducts])
+
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [feedback, setFeedback] = useState<{
@@ -90,10 +95,30 @@ export default function CatalogManager({
 
   // Forms
   const [newProd, setNewProd] = useState({
-    prodCode: '',
+    prefix: '',
     description: '',
     unit: 'pc' as ProductUnit,
   })
+
+  const previewProdCode = useMemo(() => {
+    const cleanPrefix = newProd.prefix.trim().toUpperCase()
+    if (!/^[A-Z]{2,3}$/.test(cleanPrefix)) return ''
+    let maxNum = -1
+    let maxWidth = 3
+    for (const p of initialProducts) {
+      const code = (p.prodcode ?? '').toUpperCase()
+      if (!code.startsWith(cleanPrefix)) continue
+      const suffix = code.slice(cleanPrefix.length)
+      if (/^\d+$/.test(suffix)) {
+        const parsed = parseInt(suffix, 10)
+        if (parsed > maxNum) maxNum = parsed
+        if (suffix.length > maxWidth) maxWidth = suffix.length
+      }
+    }
+    const nextNum = maxNum < 0 ? 0 : maxNum + 1
+    const allowedWidth = Math.min(maxWidth, Math.max(3, 6 - cleanPrefix.length))
+    return `${cleanPrefix}${String(nextNum).padStart(allowedWidth, '0')}`
+  }, [newProd.prefix, initialProducts])
 
   const [editForm, setEditForm] = useState({
     description: '',
@@ -114,7 +139,7 @@ export default function CatalogManager({
   }
 
   const sortedProducts = useMemo(() => {
-    return [...initialProducts].sort((a, b) => {
+    return [...products].sort((a, b) => {
       let valA: string | number = ''
       let valB: string | number = ''
 
@@ -142,7 +167,7 @@ export default function CatalogManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialProducts, sortField, sortAsc])
+  }, [products, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -158,7 +183,7 @@ export default function CatalogManager({
     const res = await createProductAction(newProd)
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
-      setNewProd({ prodCode: '', description: '', unit: 'pc' })
+      setNewProd({ prefix: '', description: '', unit: 'pc' })
       setIsAddModalOpen(false)
       router.refresh()
     } else {
@@ -223,7 +248,14 @@ export default function CatalogManager({
         ? { type: 'ok', text: res.message! }
         : { type: 'err', text: res.error || 'Restore failed' }
     )
-    if (res.success) router.refresh()
+    if (res.success) {
+      setProducts((prev) =>
+        status === 'Inactive'
+          ? prev.filter((p) => p.prodcode !== prodCode)
+          : prev.map((p) => (p.prodcode === prodCode ? { ...p, is_deleted: false } : p))
+      )
+      router.refresh()
+    }
   }
 
   // Open Pricing Modal
@@ -472,7 +504,7 @@ export default function CatalogManager({
                       {p.currentPrice !== null ? (
                         <div>
                           <span className="text-primary-green dark:text-leaf-green">
-                            ₱{p.currentPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            ${p.currentPrice.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </span>
                           {p.priceEffDate && (
                             <span className="block text-[10px] text-muted-text font-normal">
@@ -583,14 +615,34 @@ export default function CatalogManager({
 
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Product Code / SKU Prefix</label>
-                <input
-                  placeholder="e.g. HW0001 (or prefix 'HW')"
-                  value={newProd.prodCode}
-                  onChange={(e) => setNewProd({ ...newProd, prodCode: e.target.value.toUpperCase() })}
-                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg font-mono"
-                  required
-                />
+                <label className="block font-semibold mb-1">
+                  Product Prefix (2–3 Letters) <span className="text-maroon">*</span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    placeholder="e.g. AD, HW, PR"
+                    value={newProd.prefix}
+                    maxLength={3}
+                    pattern="[A-Za-z]{2,3}"
+                    title="Enter 2 to 3 letters (e.g. AD, HW, PR)"
+                    onChange={(e) =>
+                      setNewProd({
+                        ...newProd,
+                        prefix: e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3),
+                      })
+                    }
+                    className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg font-mono uppercase"
+                    required
+                  />
+                  {previewProdCode && (
+                    <span className="shrink-0 px-2.5 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-leaf-green/30 text-primary-green dark:text-leaf-green font-mono font-bold">
+                      Next: {previewProdCode}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-text mt-1">
+                  Starts at <span className="font-mono">000</span> for a new prefix, or increments from the last existing suffix.
+                </p>
               </div>
 
               <div>
@@ -794,7 +846,7 @@ export default function CatalogManager({
                         ★ Current Active Price (In Force)
                       </span>
                       <div className="text-xl font-mono font-extrabold text-primary-green dark:text-leaf-green mt-0.5">
-                        ₱{Number(currentActive.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                        ${Number(currentActive.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                       </div>
                       <span className="text-[11px] text-muted-text dark:text-dark-muted">
                         Effective Date: <strong>{currentActive.effdate}</strong>
@@ -837,7 +889,7 @@ export default function CatalogManager({
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-muted-text mb-0.5">Unit Price (₱)</label>
+                      <label className="block text-[11px] text-muted-text mb-0.5">Unit Price ($)</label>
                       <input
                         type="number"
                         step="0.01"
@@ -888,7 +940,7 @@ export default function CatalogManager({
                       >
                         <div className="space-y-0.5">
                           <div className="font-mono font-bold text-sm text-primary-green dark:text-leaf-green">
-                            ₱{Number(ph.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            ${Number(ph.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                           </div>
                           <div className="text-[11px] text-muted-text flex items-center gap-2">
                             <span>Effective: <strong>{ph.effdate}</strong></span>

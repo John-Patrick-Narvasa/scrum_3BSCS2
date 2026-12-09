@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -70,6 +70,11 @@ export default function OrdersManager({
   const canAddLine = isAdmin || rights.includes('SDTL_ADD')
   const canEditLine = isAdmin || rights.includes('SDTL_EDIT')
   const canDelLine = isAdmin || rights.includes('SDTL_DEL')
+
+  const [sales, setSales] = useState(initialSales)
+  useEffect(() => {
+    setSales(initialSales)
+  }, [initialSales])
 
   const [filters, setFilters] = useState(initialFilters)
   const [feedback, setFeedback] = useState<{
@@ -148,7 +153,7 @@ export default function OrdersManager({
   }
 
   const sortedSales = useMemo(() => {
-    return [...initialSales].sort((a, b) => {
+    return [...sales].sort((a, b) => {
       let valA: string | number = ''
       let valB: string | number = ''
 
@@ -176,7 +181,7 @@ export default function OrdersManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialSales, sortField, sortAsc])
+  }, [sales, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -243,7 +248,14 @@ export default function OrdersManager({
     setFeedback(null)
     const res = await restoreSaleAction({ transNo })
     setFeedback(res.success ? { type: 'ok', text: res.message! } : { type: 'err', text: res.error! })
-    if (res.success) router.refresh()
+    if (res.success) {
+      setSales((prev) =>
+        filters.status === 'Inactive'
+          ? prev.filter((s) => s.transno !== transNo)
+          : prev.map((s) => (s.transno === transNo ? { ...s, is_deleted: false } : s))
+      )
+      router.refresh()
+    }
   }
 
   async function loadLinesForOrder(sale: any) {
@@ -575,7 +587,7 @@ export default function OrdersManager({
                       </span>
                     </td>
                     <td className="p-3 text-right font-mono font-semibold">
-                      ₱{Number(s.sale_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      ${Number(s.sale_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
                     <td className="p-3">
                       <span
@@ -914,7 +926,7 @@ export default function OrdersManager({
                               className={isAlreadyInOrder ? 'opacity-30 text-gray-400' : ''}
                             >
                               {p.prodcode} — {p.description}{' '}
-                              {isAlreadyInOrder ? '(Already in order)' : ''} (₱
+                              {isAlreadyInOrder ? '(Already in order)' : ''} ($
                               {p.currentPrice?.toFixed(2) ?? '0.00'})
                             </option>
                           )
@@ -1032,10 +1044,10 @@ export default function OrdersManager({
                               )}
                             </td>
                             <td className="p-2.5 text-right font-mono">
-                              ₱{Number(line.unitprice ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              ${Number(line.unitprice ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </td>
                             <td className="p-2.5 text-right font-mono font-bold text-charcoal-text dark:text-dark-text">
-                              ₱{Number(line.line_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              ${Number(line.line_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                             </td>
                             <td className="p-2.5 text-right space-x-1.5 whitespace-nowrap">
                               {isLineEditing ? (

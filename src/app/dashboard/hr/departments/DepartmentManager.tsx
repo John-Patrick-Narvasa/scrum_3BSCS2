@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   createDepartmentAction,
@@ -53,6 +53,11 @@ export default function DepartmentManager({
   const canEdit = isAdmin || rights.includes('DEPT_EDIT')
   const canDel = isAdmin || rights.includes('DEPT_DEL')
 
+  const [departments, setDepartments] = useState(initialDepartments)
+  useEffect(() => {
+    setDepartments(initialDepartments)
+  }, [initialDepartments])
+
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; details?: string } | null>(null)
@@ -79,7 +84,7 @@ export default function DepartmentManager({
   }
 
   const sortedDepartments = useMemo(() => {
-    return [...initialDepartments].sort((a, b) => {
+    return [...departments].sort((a, b) => {
       let valA: string = ''
       let valB: string = ''
 
@@ -101,7 +106,7 @@ export default function DepartmentManager({
       if (valA > valB) return sortAsc ? 1 : -1
       return 0
     })
-  }, [initialDepartments, sortField, sortAsc])
+  }, [departments, sortField, sortAsc])
 
   function handleFilter(e: React.FormEvent) {
     e.preventDefault()
@@ -157,6 +162,11 @@ export default function DepartmentManager({
     const res = await deleteDepartmentAction({ deptCode })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
+      setDepartments((prev) =>
+        status === 'Active'
+          ? prev.filter((d) => d.deptcode !== deptCode)
+          : prev.map((d) => (d.deptcode === deptCode ? { ...d, is_deleted: true } : d))
+      )
       router.refresh()
     } else {
       setFeedback({
@@ -173,6 +183,11 @@ export default function DepartmentManager({
     const res = await restoreDepartmentAction({ deptCode })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
+      setDepartments((prev) =>
+        status === 'Inactive'
+          ? prev.filter((d) => d.deptcode !== deptCode)
+          : prev.map((d) => (d.deptcode === deptCode ? { ...d, is_deleted: false } : d))
+      )
       router.refresh()
     } else {
       setFeedback({ type: 'err', text: res.error! })

@@ -24,45 +24,27 @@ export const priceHistoryQuerySchema = z.object({
   status: productStatusFilterEnum.default('All'),
 })
 
-// Create Product Schema (supports either explicit prodCode or prefix + description + unit)
-export const createProductSchema = z
-  .object({
-    prodCode: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .min(2, 'Product code must be at least 2 characters')
-      .max(10, 'Product code must not exceed 10 characters')
-      .optional(),
-    prefix: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .min(2, 'Prefix must be at least 2 characters')
-      .max(4, 'Prefix must not exceed 4 characters')
-      .optional(),
-    description: z
-      .string()
-      .trim()
-      .min(2, 'Description must be at least 2 characters')
-      .max(100, 'Description must not exceed 100 characters'),
-    unit: z.preprocess((val) => {
-      if (typeof val === 'string') {
-        const lower = val.toLowerCase()
-        if (lower === 'pcs') return 'pc'
-        return lower
-      }
-      return val
-    }, productUnitEnum),
-  })
-  .refine((data) => Boolean(data.prodCode || data.prefix), {
-    message: 'Either prodCode or prefix must be provided',
-    path: ['prodCode'],
-  })
-  .transform((data) => ({
-    ...data,
-    prodCode: data.prodCode || (data.prefix ? `${data.prefix}0001` : 'PR0001'),
-  }))
+// Create Product Schema (requires 2-3 letter prefix; server generates 000 or max+1 suffix)
+export const createProductSchema = z.object({
+  prefix: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2,3}$/, 'Prefix must be 2 to 3 letters (e.g. AD, HW, PR)'),
+  description: z
+    .string()
+    .trim()
+    .min(2, 'Description must be at least 2 characters')
+    .max(30, 'Description must not exceed 30 characters'),
+  unit: z.preprocess((val) => {
+    if (typeof val === 'string') {
+      const lower = val.toLowerCase()
+      if (lower === 'pcs') return 'pc'
+      return lower
+    }
+    return val
+  }, productUnitEnum),
+})
 
 // Update Product Schema (prodCode, description, unit)
 export const updateProductSchema = z.object({
