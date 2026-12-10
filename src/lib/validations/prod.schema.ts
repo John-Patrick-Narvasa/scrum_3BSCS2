@@ -44,6 +44,19 @@ export const createProductSchema = z.object({
     }
     return val
   }, productUnitEnum),
+  initPrice: z.preprocess(
+    (val) => (val === '' || val === null || val === undefined ? undefined : val),
+    z.coerce
+      .number({ message: 'Initial price must be a valid number' })
+      .positive('Initial price must be greater than 0')
+      .max(99999999.99, 'Initial price exceeds maximum allowed value')
+      .optional()
+  ),
+  effDate: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Effective date must be YYYY-MM-DD')
+    .optional(),
 })
 
 // Update Product Schema (prodCode, description, unit)

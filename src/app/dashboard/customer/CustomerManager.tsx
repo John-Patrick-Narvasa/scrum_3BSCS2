@@ -27,6 +27,98 @@ import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 type CustomerRow = Database['public']['Tables']['customer']['Row']
 
+interface AddressParts {
+  street: string
+  barangay: string
+  city: string
+  province: string
+}
+
+const EMPTY_ADDRESS_PARTS: AddressParts = {
+  street: '',
+  barangay: '',
+  city: '',
+  province: '',
+}
+
+function formatAddressParts(parts: AddressParts): string {
+  return [parts.street, parts.barangay, parts.city, parts.province]
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(', ')
+}
+
+function parseAddressParts(address: string | null | undefined): AddressParts {
+  if (!address) return { ...EMPTY_ADDRESS_PARTS }
+  const parts = address
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  if (parts.length === 0) return { ...EMPTY_ADDRESS_PARTS }
+  if (parts.length === 1) return { street: '', barangay: '', city: parts[0], province: '' }
+  if (parts.length === 2) return { street: parts[0], barangay: '', city: parts[1], province: '' }
+  if (parts.length === 3) return { street: parts[0], barangay: '', city: parts[1], province: parts[2] }
+  return {
+    street: parts[0],
+    barangay: parts[1],
+    city: parts[2],
+    province: parts.slice(3).join(', '),
+  }
+}
+
+function AddressFieldsGroup({
+  value,
+  onChange,
+}: {
+  value: AddressParts
+  onChange: (next: AddressParts) => void
+}) {
+  const combined = formatAddressParts(value)
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <label className="block font-semibold">
+          Billing Address <span className="text-[11px] font-normal text-muted-text">(at least one field required)</span>
+        </label>
+        <span className={`text-[11px] font-mono ${combined.length > 50 ? 'text-maroon font-bold' : 'text-muted-text'}`}>
+          {combined.length}/50
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <input
+          placeholder="Street / Bldg / Unit (optional)"
+          value={value.street}
+          onChange={(e) => onChange({ ...value, street: e.target.value })}
+          className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+        />
+        <input
+          placeholder="Barangay / District (optional)"
+          value={value.barangay}
+          onChange={(e) => onChange({ ...value, barangay: e.target.value })}
+          className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+        />
+        <input
+          placeholder="City / Municipality"
+          value={value.city}
+          onChange={(e) => onChange({ ...value, city: e.target.value })}
+          className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+        />
+        <input
+          placeholder="Province / Region (optional)"
+          value={value.province}
+          onChange={(e) => onChange({ ...value, province: e.target.value })}
+          className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
+        />
+      </div>
+      {combined && (
+        <p className="text-[11px] text-muted-text truncate">
+          Saved as: <span className="font-mono text-charcoal-text dark:text-dark-text">{combined}</span>
+        </p>
+      )}
+    </div>
+  )
+}
+
 interface Props {
   initialCustomers: CustomerRow[]
   total: number
@@ -77,13 +169,13 @@ export default function CustomerManager({
   // Forms
   const [newCustomer, setNewCustomer] = useState({
     custName: '',
-    address: '',
+    addressParts: { ...EMPTY_ADDRESS_PARTS },
     payTerms: 'COD' as 'COD' | '30D' | '45D',
   })
 
   const [editForm, setEditForm] = useState({
     custName: '',
-    address: '',
+    addressParts: { ...EMPTY_ADDRESS_PARTS },
     payTerms: 'COD' as 'COD' | '30D' | '45D',
   })
 
@@ -142,14 +234,23 @@ export default function CustomerManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     if (isSubmitting) return
+    const combinedAddress = formatAddressParts(newCustomer.addressParts)
+    if (!combinedAddress) {
+      setModalError('Please enter at least one address field.')
+      return
+    }
     setFeedback(null)
     setModalError(null)
     setIsSubmitting(true)
     try {
-      const res = await createCustomerAction(newCustomer)
+      const res = await createCustomerAction({
+        custName: newCustomer.custName,
+        address: combinedAddress,
+        payTerms: newCustomer.payTerms,
+      })
       if (res.success) {
         setFeedback({ type: 'ok', text: res.message! })
-        setNewCustomer({ custName: '', address: '', payTerms: 'COD' })
+        setNewCustomer({ custName: '', addressParts: { ...EMPTY_ADDRESS_PARTS }, payTerms: 'COD' })
         setIsAddModalOpen(false)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         router.refresh()
@@ -166,7 +267,7 @@ export default function CustomerManager({
     setEditingCust(c)
     setEditForm({
       custName: c.custname ?? '',
-      address: c.address ?? '',
+      addressParts: parseAddressParts(c.address),
       payTerms: (c.payterm as 'COD' | '30D' | '45D') || 'COD',
     })
   }
@@ -174,11 +275,21 @@ export default function CustomerManager({
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
     if (!editingCust || isSubmitting) return
+    const combinedAddress = formatAddressParts(editForm.addressParts)
+    if (!combinedAddress) {
+      setModalError('Please enter at least one address field.')
+      return
+    }
     setFeedback(null)
     setModalError(null)
     setIsSubmitting(true)
     try {
-      const res = await updateCustomerAction({ custNo: editingCust.custno, ...editForm })
+      const res = await updateCustomerAction({
+        custNo: editingCust.custno,
+        custName: editForm.custName,
+        address: combinedAddress,
+        payTerms: editForm.payTerms,
+      })
       if (res.success) {
         setFeedback({ type: 'ok', text: res.message! })
         setEditingCust(null)
@@ -532,17 +643,10 @@ export default function CustomerManager({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Billing Address</label>
-                <textarea
-                  placeholder="e.g. 123 Industrial Way, Sector 4"
-                  value={newCustomer.address}
-                  onChange={(e) => setNewCustomer({ ...newCustomer, address: e.target.value })}
-                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
-                  rows={2}
-                  required
-                />
-              </div>
+              <AddressFieldsGroup
+                value={newCustomer.addressParts}
+                onChange={(addressParts) => setNewCustomer({ ...newCustomer, addressParts })}
+              />
 
               <div>
                 <label className="block font-semibold mb-1">Payment Terms</label>
@@ -612,16 +716,10 @@ export default function CustomerManager({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold mb-1">Billing Address</label>
-                <textarea
-                  value={editForm.address}
-                  onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
-                  className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
-                  rows={2}
-                  required
-                />
-              </div>
+              <AddressFieldsGroup
+                value={editForm.addressParts}
+                onChange={(addressParts) => setEditForm({ ...editForm, addressParts })}
+              />
 
               <div>
                 <label className="block font-semibold mb-1">Payment Terms</label>

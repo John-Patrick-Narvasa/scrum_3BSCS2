@@ -63,10 +63,11 @@ vi.mock('@/lib/services/hr.service', () => ({
 }))
 
 // Mock Product Service
+const mockCreateProduct = vi.fn()
 const mockAddProductPrice = vi.fn()
 const mockSoftDeleteProductPrice = vi.fn()
 vi.mock('@/lib/services/prod.service', () => ({
-  createProduct: vi.fn(),
+  createProduct: (...args: any[]) => mockCreateProduct(...args),
   updateProduct: vi.fn(),
   softDeleteProduct: vi.fn(),
   restoreProduct: vi.fn(),
@@ -106,7 +107,7 @@ vi.mock('@/lib/services/payment.service', () => ({
 
 import { createCustomerAction, restoreCustomerAction } from '@/lib/actions/customer.actions'
 import { createEmployeeAction, restoreEmployeeAction } from '@/lib/actions/hr.actions'
-import { addProductPriceAction, deleteProductPriceAction } from '@/lib/actions/prod.actions'
+import { createProductAction, addProductPriceAction, deleteProductPriceAction } from '@/lib/actions/prod.actions'
 import { createSaleAction, deleteSaleAction, updateSaleLineAction } from '@/lib/actions/sales.actions'
 import { recordPaymentAction, restorePaymentAction } from '@/lib/actions/payment.actions'
 import { getEmployeeJobHistoryReport } from '@/lib/services/reports.service'
@@ -190,6 +191,47 @@ describe('Server Actions & RBAC Unit Tests', () => {
       unitPrice: 599.99,
     })
     expect(res.success).toBe(true)
+  })
+
+  it('createProductAction requires PRICE_ADD when initPrice is provided', async () => {
+    mockGetCurrentAuthUserContext.mockResolvedValueOnce({
+      user: { id: 'u1' },
+      profile: { role: 'user' },
+      rights: ['PROD_ADD'],
+    })
+    mockGetCurrentAuthUserContext.mockResolvedValueOnce({
+      user: { id: 'u1' },
+      profile: { role: 'user' },
+      rights: ['PROD_ADD'],
+    })
+    const denied = await createProductAction({
+      prefix: 'HW',
+      description: 'Test Mouse',
+      unit: 'pc',
+      initPrice: 450,
+    })
+    expect(denied.success).toBe(false)
+    expect(denied.error).toMatch(/PRICE_ADD/i)
+    expect(mockCreateProduct).not.toHaveBeenCalled()
+
+    mockGetCurrentAuthUserContext.mockResolvedValueOnce({
+      user: { id: 'u2' },
+      profile: { role: 'user' },
+      rights: ['PROD_ADD', 'PRICE_ADD'],
+    })
+    mockGetCurrentAuthUserContext.mockResolvedValueOnce({
+      user: { id: 'u2' },
+      profile: { role: 'user' },
+      rights: ['PROD_ADD', 'PRICE_ADD'],
+    })
+    mockCreateProduct.mockResolvedValueOnce({ prodcode: 'HW000' })
+    const allowed = await createProductAction({
+      prefix: 'HW',
+      description: 'Test Mouse',
+      unit: 'pc',
+      initPrice: 450,
+    })
+    expect(allowed.success).toBe(true)
   })
 
   // ------------------------------------------

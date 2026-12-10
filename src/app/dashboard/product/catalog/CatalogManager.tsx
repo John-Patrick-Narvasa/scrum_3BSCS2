@@ -97,10 +97,13 @@ export default function CatalogManager({
   const [priceFeedback, setPriceFeedback] = useState<string | null>(null)
 
   // Forms
+  const todayStr = new Date().toISOString().split('T')[0]
   const [newProd, setNewProd] = useState({
     prefix: '',
     description: '',
     unit: 'pc' as ProductUnit,
+    initPrice: '',
+    effDate: todayStr,
   })
 
   const previewProdCode = useMemo(() => {
@@ -187,10 +190,20 @@ export default function CatalogManager({
     setModalError(null)
     setIsSubmitting(true)
     try {
-      const res = await createProductAction(newProd)
+      const parsedInitPrice =
+        canAddPrice && newProd.initPrice.trim() !== ''
+          ? Number(newProd.initPrice)
+          : undefined
+      const res = await createProductAction({
+        prefix: newProd.prefix,
+        description: newProd.description,
+        unit: newProd.unit,
+        initPrice: parsedInitPrice,
+        effDate: parsedInitPrice !== undefined ? newProd.effDate : undefined,
+      })
       if (res.success) {
         setFeedback({ type: 'ok', text: res.message! })
-        setNewProd({ prefix: '', description: '', unit: 'pc' })
+        setNewProd({ prefix: '', description: '', unit: 'pc', initPrice: '', effDate: todayStr })
         setIsAddModalOpen(false)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         router.refresh()
@@ -694,6 +707,42 @@ export default function CatalogManager({
                   ))}
                 </select>
               </div>
+
+              {canAddPrice ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Initial Price (₱) <span className="text-maroon">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="0.00"
+                      value={newProd.initPrice}
+                      onChange={(e) => setNewProd({ ...newProd, initPrice: e.target.value })}
+                      className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg font-mono"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">
+                      Effective Date <span className="text-maroon">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      value={newProd.effDate}
+                      onChange={(e) => setNewProd({ ...newProd, effDate: e.target.value })}
+                      className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg font-mono"
+                      required
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-text bg-gray-50 dark:bg-dark-bg p-2 rounded border">
+                  Initial price requires <span className="font-mono font-semibold">PRICE_ADD</span> permission and can be added later in Pricing.
+                </p>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button

@@ -25,8 +25,8 @@ export const createCustomerSchema = z.object({
   address: z
     .string()
     .trim()
-    .min(5, 'Address must be at least 5 characters')
-    .max(200, 'Address cannot exceed 200 characters'),
+    .min(2, 'Address must be at least 2 characters')
+    .max(50, 'Combined address cannot exceed 50 characters'),
   payTerms: payTerms,
 })
 
@@ -41,8 +41,8 @@ export const updateCustomerSchema = z.object({
   address: z
     .string()
     .trim()
-    .min(5, 'Address must be at least 5 characters')
-    .max(200, 'Address cannot exceed 200 characters'),
+    .min(2, 'Address must be at least 2 characters')
+    .max(50, 'Combined address cannot exceed 50 characters'),
   payTerms: payTerms,
 })
 
