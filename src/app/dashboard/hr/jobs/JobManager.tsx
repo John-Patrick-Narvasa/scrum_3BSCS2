@@ -71,6 +71,7 @@ export default function JobManager({
   const [editDesc, setEditDesc] = useState('')
   const [deleteConfirmJob, setDeleteConfirmJob] = useState<JobRow | null>(null)
   const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Sorting
   const [sortField, setSortField] = useState<SortField>('jobcode')
@@ -120,37 +121,50 @@ export default function JobManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await createJobAction(newJob)
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setNewJob({ jobCode: '', jobDesc: '' })
-      setIsAddModalOpen(false)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to create job title.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
-      })
+    setIsSubmitting(true)
+    try {
+      const res = await createJobAction(newJob)
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setNewJob({ jobCode: '', jobDesc: '' })
+        setIsAddModalOpen(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to create job title.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!editingJob) return
+    if (!editingJob || isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await updateJobAction({ jobCode: editingJob.jobcode, jobDesc: editDesc })
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setEditingJob(null)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to update job title.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
-      })
+    setIsSubmitting(true)
+    try {
+      const res = await updateJobAction({ jobCode: editingJob.jobcode, jobDesc: editDesc })
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setEditingJob(null)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to update job title.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -514,9 +528,10 @@ export default function JobManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Create Job Title
+                  {isSubmitting ? 'Creating...' : 'Create Job Title'}
                 </button>
               </div>
             </form>
@@ -583,9 +598,10 @@ export default function JobManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Changes
+                  {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

@@ -86,6 +86,7 @@ export default function CatalogManager({
   const [deleteConfirmProd, setDeleteConfirmProd] = useState<ProductRowWithPrice | null>(null)
   const [editingProd, setEditingProd] = useState<ProductRowWithPrice | null>(null)
   const [modalError, setModalError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [pricingModalProduct, setPricingModalProduct] = useState<ProductRowWithPrice | null>(null)
   const [pricingHistory, setPricingHistory] = useState<any[]>([])
   const [pricingLoading, setPricingLoading] = useState(false)
@@ -181,16 +182,23 @@ export default function CatalogManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await createProductAction(newProd)
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setNewProd({ prefix: '', description: '', unit: 'pc' })
-      setIsAddModalOpen(false)
-      router.refresh()
-    } else {
-      setModalError(res.error || JSON.stringify(res.errors))
+    setIsSubmitting(true)
+    try {
+      const res = await createProductAction(newProd)
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setNewProd({ prefix: '', description: '', unit: 'pc' })
+        setIsAddModalOpen(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError(res.error || JSON.stringify(res.errors))
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -205,16 +213,22 @@ export default function CatalogManager({
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!editingProd) return
+    if (!editingProd || isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await updateProductAction({ prodCode: editingProd.prodcode, ...editForm })
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setEditingProd(null)
-      router.refresh()
-    } else {
-      setModalError(res.error || JSON.stringify(res.errors))
+    setIsSubmitting(true)
+    try {
+      const res = await updateProductAction({ prodCode: editingProd.prodcode, ...editForm })
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setEditingProd(null)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError(res.error || JSON.stringify(res.errors))
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -691,9 +705,10 @@ export default function CatalogManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Create Product
+                  {isSubmitting ? 'Creating...' : 'Create Product'}
                 </button>
               </div>
             </form>
@@ -760,9 +775,10 @@ export default function CatalogManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Changes
+                  {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

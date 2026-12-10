@@ -87,6 +87,7 @@ export default function EmployeeManager({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [addModalError, setAddModalError] = useState<string | null>(null)
   const [editModalError, setEditModalError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [deleteConfirmEmp, setDeleteConfirmEmp] = useState<EmployeeRow | null>(null)
   const [editingEmp, setEditingEmp] = useState<EmployeeRow | null>(null)
   const [selectedTimeline, setSelectedTimeline] = useState<{
@@ -197,6 +198,7 @@ export default function EmployeeManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
     setAddModalError(null)
 
@@ -207,25 +209,31 @@ export default function EmployeeManager({
       return
     }
 
-    const res = await createEmployeeAction(newEmp)
-    if (res.success) {
-      setAddModalError(null)
-      setFeedback({ type: 'ok', text: res.message! })
-      setIsAddModalOpen(false)
-      setNewEmp({
-        firstName: '',
-        lastName: '',
-        gender: 'M',
-        birthDate: '',
-        hireDate: '',
-        sepDate: '',
-      })
-      router.refresh()
-    } else {
-      setAddModalError(
-        res.error ||
-          (res.errors ? Object.values(res.errors).flat().join(', ') : 'Failed to register employee')
-      )
+    setIsSubmitting(true)
+    try {
+      const res = await createEmployeeAction(newEmp)
+      if (res.success) {
+        setAddModalError(null)
+        setFeedback({ type: 'ok', text: res.message! })
+        setIsAddModalOpen(false)
+        setNewEmp({
+          firstName: '',
+          lastName: '',
+          gender: 'M',
+          birthDate: '',
+          hireDate: '',
+          sepDate: '',
+        })
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setAddModalError(
+          res.error ||
+            (res.errors ? Object.values(res.errors).flat().join(', ') : 'Failed to register employee')
+        )
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -824,9 +832,10 @@ export default function EmployeeManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Create Employee
+                  {isSubmitting ? 'Creating...' : 'Create Employee'}
                 </button>
               </div>
             </form>

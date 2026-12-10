@@ -64,6 +64,21 @@ export async function getCustomerByCustNo(custNo: string) {
 // createCustomer() - generate custNo sequence, validate FK rules, and insert row
 export async function createCustomer(input: CreateCustomerInput) {
   const supabase = await createClient()
+  const custName = input.custName.trim()
+
+  const { data: existing, error: dupError } = await supabase
+    .from('customer')
+    .select('custno, is_deleted')
+    .ilike('custname', custName)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate customer: "${custName}" already exists as ${existing.custno}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
 
   // Generate next sequence ID from 006_ids.sql
   const { data: nextCustNo, error: seqError } = await supabase.rpc('next_custno')
@@ -76,7 +91,7 @@ export async function createCustomer(input: CreateCustomerInput) {
     .from('customer')
     .insert({
       custno: nextCustNo,
-      custname: input.custName,
+      custname: custName,
       address: input.address,
       payterm: input.payTerms,
     })
@@ -90,11 +105,27 @@ export async function createCustomer(input: CreateCustomerInput) {
 // updateCustomer() - update customer details and write stamp audit log
 export async function updateCustomer(input: UpdateCustomerInput) {
   const supabase = await createClient()
+  const custName = input.custName.trim()
+
+  const { data: existing, error: dupError } = await supabase
+    .from('customer')
+    .select('custno, is_deleted')
+    .ilike('custname', custName)
+    .neq('custno', input.custNo)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate customer: "${custName}" already exists as ${existing.custno}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
 
   const { data, error } = await supabase
     .from('customer')
     .update({
-      custname: input.custName,
+      custname: custName,
       address: input.address,
       payterm: input.payTerms,
     })

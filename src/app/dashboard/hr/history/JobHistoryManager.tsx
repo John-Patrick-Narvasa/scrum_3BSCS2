@@ -89,6 +89,7 @@ export default function JobHistoryManager({
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [newForm, setNewForm] = useState({
     empNo: employees[0]?.empno ?? '',
     jobCode: jobs[0]?.jobcode ?? '',
@@ -196,55 +197,68 @@ export default function JobHistoryManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await addJobHistoryAction({
-      empNo: newForm.empNo,
-      jobCode: newForm.jobCode,
-      deptCode: newForm.deptCode,
-      effDate: newForm.effDate,
-      salary: Number(newForm.salary),
-    })
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setNewForm({
-        empNo: employees[0]?.empno ?? '',
-        jobCode: jobs[0]?.jobcode ?? '',
-        deptCode: departments[0]?.deptcode ?? '',
-        effDate: '',
-        salary: '',
+    setIsSubmitting(true)
+    try {
+      const res = await addJobHistoryAction({
+        empNo: newForm.empNo,
+        jobCode: newForm.jobCode,
+        deptCode: newForm.deptCode,
+        effDate: newForm.effDate,
+        salary: Number(newForm.salary),
       })
-      setIsAddModalOpen(false)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to record job history entry.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
-      })
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setNewForm({
+          empNo: employees[0]?.empno ?? '',
+          jobCode: jobs[0]?.jobcode ?? '',
+          deptCode: departments[0]?.deptcode ?? '',
+          effDate: '',
+          salary: '',
+        })
+        setIsAddModalOpen(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to record job history entry.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!editingRecord) return
+    if (!editingRecord || isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await updateJobHistoryAction({
-      empNo: editingRecord.empno,
-      jobCode: editingRecord.jobcode,
-      effDate: editingRecord.effdate,
-      deptCode: editForm.deptCode,
-      salary: Number(editForm.salary),
-    })
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setEditingRecord(null)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to update job history record.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+    setIsSubmitting(true)
+    try {
+      const res = await updateJobHistoryAction({
+        empNo: editingRecord.empno,
+        jobCode: editingRecord.jobcode,
+        effDate: editingRecord.effdate,
+        deptCode: editForm.deptCode,
+        salary: Number(editForm.salary),
       })
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setEditingRecord(null)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to update job history record.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -831,9 +845,10 @@ export default function JobHistoryManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Entry
+                  {isSubmitting ? 'Saving...' : 'Save Entry'}
                 </button>
               </div>
             </form>
@@ -944,9 +959,10 @@ export default function JobHistoryManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Changes
+                  {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

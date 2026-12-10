@@ -17,7 +17,7 @@ interface Props {
   }[]
   role: string
   rights: string[]
-  onSuccess?: () => void
+  onSuccess?: (message?: string) => void
 }
 
 export default function NewOrderForm({ customers, employees, products, role, rights, onSuccess }: Props) {
@@ -42,17 +42,17 @@ export default function NewOrderForm({ customers, employees, products, role, rig
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Fetch customer's previous orders for history-assisted repeat ordering
+  // Fetch customer's previous orders for history-assisted repeat ordering (per logged-in account)
   useEffect(() => {
     let cancelled = false
     setSelectedCopyOrder('')
+    setPreviousOrders([])
     if (!header.custNo) {
-      setPreviousOrders([])
       return
     }
     getCustomerPreviousOrdersAction(header.custNo).then((res) => {
-      if (!cancelled && res.success) {
-        setPreviousOrders(res.orders ?? [])
+      if (!cancelled) {
+        setPreviousOrders(res.success ? (res.orders ?? []) : [])
       }
     })
     return () => {
@@ -152,7 +152,7 @@ export default function NewOrderForm({ customers, employees, products, role, rig
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setLines([{ prodCode: products[0]?.prodcode ?? '', quantity: 1 }])
-      if (onSuccess) onSuccess()
+      if (onSuccess) onSuccess(res.message)
     } else {
       setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
     }

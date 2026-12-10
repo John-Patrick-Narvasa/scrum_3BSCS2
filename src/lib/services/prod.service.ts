@@ -147,13 +147,29 @@ export async function getNextProductCodeForPrefix(prefix: string): Promise<strin
 // createProduct() - insert new product record with status and stamp
 export async function createProduct(input: CreateProductInput) {
   const supabase = await createClient()
+  const description = input.description.trim()
+
+  const { data: existing, error: dupError } = await supabase
+    .from('product')
+    .select('prodcode, is_deleted')
+    .ilike('description', description)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate product: "${description}" already exists as ${existing.prodcode}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
+
   const prodCode = await getNextProductCodeForPrefix(input.prefix)
 
   const { data, error } = await supabase
     .from('product')
     .insert({
       prodcode: prodCode,
-      description: input.description,
+      description,
       unit: input.unit,
     })
     .select()
@@ -166,11 +182,27 @@ export async function createProduct(input: CreateProductInput) {
 // updateProduct() - update description/unit and log stamp
 export async function updateProduct(input: UpdateProductInput) {
   const supabase = await createClient()
+  const description = input.description.trim()
+
+  const { data: existing, error: dupError } = await supabase
+    .from('product')
+    .select('prodcode, is_deleted')
+    .ilike('description', description)
+    .neq('prodcode', input.prodCode)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate product: "${description}" already exists as ${existing.prodcode}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
 
   const { data, error } = await supabase
     .from('product')
     .update({
-      description: input.description,
+      description,
       unit: input.unit,
     })
     .eq('prodcode', input.prodCode)
