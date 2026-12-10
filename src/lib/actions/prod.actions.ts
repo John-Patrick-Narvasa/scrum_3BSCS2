@@ -50,7 +50,7 @@ function revalidateProductRoutes() {
 }
 
 // PRODUCT CATALOG MANAGEMENT
-// createProductAction - require PROD_ADD right; add new product item
+// createProductAction - require PROD_ADD right (and PRICE_ADD if initPrice provided); add new product item
 export async function createProductAction(input: CreateProductInput) {
   const validation = createProductSchema.safeParse(input)
   if (!validation.success) {
@@ -59,6 +59,9 @@ export async function createProductAction(input: CreateProductInput) {
 
   try {
     await requireRight('PROD_ADD')
+    if (validation.data.initPrice !== undefined) {
+      await requireRight('PRICE_ADD')
+    }
     const data = await createProduct(validation.data)
     revalidateProductRoutes()
     return { success: true, data, message: `Product ${data.prodcode} created.` }

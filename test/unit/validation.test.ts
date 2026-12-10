@@ -114,6 +114,20 @@ describe('Subsystem 2: Customer Validation Schemas', () => {
   it('rejects blank customer name and missing custNo on update', () => {
     expect(createCustomerSchema.safeParse({ custName: '   ' }).success).toBe(false)
     expect(updateCustomerSchema.safeParse({ custNo: '', custName: 'Acme' }).success).toBe(false)
+    expect(
+      createCustomerSchema.safeParse({
+        custName: 'Acme Corp',
+        address: 'Cebu',
+        payTerms: 'COD',
+      }).success
+    ).toBe(true)
+    expect(
+      createCustomerSchema.safeParse({
+        custName: 'Acme Corp',
+        address: 'A'.repeat(51),
+        payTerms: 'COD',
+      }).success
+    ).toBe(false)
   })
 
   it('applies default pagination and status filters on customerQuerySchema', () => {
@@ -197,6 +211,25 @@ describe('Subsystem 4: Product & Pricing Validation Schemas', () => {
         unitPrice: 2499.5,
       }).success
     ).toBe(true)
+
+    expect(
+      createProductSchema.safeParse({
+        prefix: 'hw',
+        description: 'Mechanical Keyboard',
+        unit: 'pc',
+        initPrice: 1200,
+        effDate: '2026-04-01',
+      }).success
+    ).toBe(true)
+
+    expect(
+      createProductSchema.safeParse({
+        prefix: 'hw',
+        description: 'Mechanical Keyboard',
+        unit: 'pc',
+        initPrice: 0,
+      }).success
+    ).toBe(false)
   })
 
   it('rejects zero or negative unitPrice and missing composite key parts', () => {

@@ -176,6 +176,16 @@ export async function createProduct(input: CreateProductInput) {
     .single()
 
   if (error) throw new Error(error.message)
+
+  if (input.initPrice !== undefined) {
+    const effDate = input.effDate || new Date().toISOString().split('T')[0]
+    await addProductPrice({
+      prodCode: data.prodcode,
+      effDate,
+      unitPrice: input.initPrice,
+    })
+  }
+
   return data
 }
 
