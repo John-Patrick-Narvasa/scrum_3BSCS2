@@ -541,12 +541,9 @@ export default function OrdersManager({
                 </div>
               </th>
 
-              {/* Status and Audit Stamp Columns (Admin & Superadmin Only §4 & §7) */}
+              {/* Audit Stamp Column (Admin & Superadmin Only §4 & §7) */}
               {isAdmin && (
-                <>
-                  <th className="p-3">Record Status</th>
-                  <th className="p-3">Audit Stamp</th>
-                </>
+                <th className="p-3">Audit Stamp</th>
               )}
 
               <th className="p-3 text-right">Actions</th>
@@ -555,7 +552,7 @@ export default function OrdersManager({
           <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
             {sortedSales.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 9 : 7} className="p-6 text-center text-gray-400">
+                <td colSpan={isAdmin ? 8 : 7} className="p-6 text-center text-gray-400">
                   No sales order records found.
                 </td>
               </tr>
@@ -599,28 +596,15 @@ export default function OrdersManager({
                           s.is_deleted ? 'badge-inactive' : 'badge-active'
                         }`}
                       >
-                        {s.is_deleted ? 'Voided' : 'Active'}
+                        {s.is_deleted ? 'Inactive' : 'Active'}
                       </span>
                     </td>
 
-                    {/* Admin / Superadmin Audit Columns */}
+                    {/* Admin / Superadmin Audit Stamp Column */}
                     {isAdmin && (
-                      <>
-                        <td className="p-3 font-mono text-[11px]">
-                          <span
-                            className={`px-1.5 py-0.5 rounded font-bold ${
-                              s.record_status === 'ACTIVE' || (!s.is_deleted && !s.record_status)
-                                ? 'bg-emerald-100 text-primary-green dark:bg-emerald-950 dark:text-leaf-green'
-                                : 'bg-red-100 text-maroon'
-                            }`}
-                          >
-                            {s.record_status || (s.is_deleted ? 'INACTIVE' : 'ACTIVE')}
-                          </span>
-                        </td>
-                        <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={s.stamp || ''}>
-                          {s.stamp || '-'}
-                        </td>
-                      </>
+                      <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={s.stamp || ''}>
+                        {s.stamp || '-'}
+                      </td>
                     )}
 
                     {/* Action Icon Buttons with Tooltips */}
