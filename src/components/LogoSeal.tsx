@@ -9,7 +9,7 @@
  * BROWSER TAB SEAL (FAVICON):
  * To change the seal icon shown in the browser tab, modify `src/app/icon.tsx`.
  */
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useId } from 'react'
 
 export type LogoSealSize = 'sm' | 'navbar' | 'md' | 'lg' | 'xl' | 'hero'
 
@@ -29,6 +29,10 @@ const SIZE_MAP: Record<LogoSealSize, { container: string; icon: string }> = {
 }
 
 export default function LogoSeal({ size = 'md', className = '', iconClassName = '' }: LogoSealProps) {
+  const uid = useId().replace(/:/g, '')
+  const leftGreenId = `hopeLeftGreen-${uid}`
+  const goldBarId = `hopeGoldBar-${uid}`
+  const leafId = `hopeLeaf-${uid}`
   const [customLogo, setCustomLogo] = useState<string | null>(null)
   const [logoZoom, setLogoZoom] = useState<number>(100)
   const [mounted, setMounted] = useState(false)
@@ -92,28 +96,28 @@ export default function LogoSeal({ size = 'md', className = '', iconClassName = 
         className={`${currentSize.icon} ${iconClassName}`}
       >
         <defs>
-          <linearGradient id="hopeLeftGreen" x1="18" y1="22" x2="36" y2="86" gradientUnits="userSpaceOnUse">
+          <linearGradient id={leftGreenId} x1="18" y1="22" x2="36" y2="86" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#9AE635" />
             <stop offset="100%" stopColor="#5EA822" />
           </linearGradient>
-          <linearGradient id="hopeGoldBar" x1="58" y1="22" x2="76" y2="86" gradientUnits="userSpaceOnUse">
+          <linearGradient id={goldBarId} x1="58" y1="22" x2="76" y2="86" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#F6C932" />
             <stop offset="100%" stopColor="#D99B16" />
           </linearGradient>
-          <linearGradient id="hopeLeaf" x1="38" y1="8" x2="56" y2="42" gradientUnits="userSpaceOnUse">
+          <linearGradient id={leafId} x1="38" y1="8" x2="56" y2="42" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#B8F14B" />
             <stop offset="100%" stopColor="#72BD28" />
           </linearGradient>
         </defs>
 
         {/* Left vertical pillar of H */}
-        <path d="M18 23 H36 V86 H18 Z" fill="url(#hopeLeftGreen)" />
+        <path d="M18 23 H36 V86 H18 Z" fill={`url(#${leftGreenId})`} />
         {/* Crisp white diagonal accent facets on left pillar */}
         <path d="M18 86 L36 60 V86 Z" fill="#FFFFFF" />
         <path d="M24 30 L34 45 V62 L24 47 Z" fill="#FFFFFF" opacity="0.95" />
 
         {/* Right vertical pillar of H */}
-        <path d="M59 23 H77 V86 H59 Z" fill="url(#hopeGoldBar)" />
+        <path d="M59 23 H77 V86 H59 Z" fill={`url(#${goldBarId})`} />
         <path d="M59 54 L77 32 V50 L59 72 Z" fill="#FDE047" opacity="0.35" />
 
         {/* Sweeping gold bridge / crossbar of H */}
@@ -130,7 +134,7 @@ export default function LogoSeal({ size = 'md', className = '', iconClassName = 
         {/* Leaf crown */}
         <path
           d="M47 8 C37 18, 37 32, 47 40 C57 32, 57 18, 47 8 Z"
-          fill="url(#hopeLeaf)"
+          fill={`url(#${leafId})`}
         />
         <path d="M47 10 V39" stroke="#184729" strokeWidth="1.8" strokeLinecap="round" opacity="0.55" />
 
