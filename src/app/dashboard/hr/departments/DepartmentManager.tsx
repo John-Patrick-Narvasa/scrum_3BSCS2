@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 type DepartmentRow = Database['public']['Tables']['department']['Row']
 
@@ -69,6 +70,7 @@ export default function DepartmentManager({
   const [editingDept, setEditingDept] = useState<DepartmentRow | null>(null)
   const [editName, setEditName] = useState('')
   const [deleteConfirmDept, setDeleteConfirmDept] = useState<DepartmentRow | null>(null)
+  const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
 
   // Sorting
   const [sortField, setSortField] = useState<SortField>('deptcode')
@@ -119,6 +121,7 @@ export default function DepartmentManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFeedback(null)
+    setModalError(null)
     const res = await createDepartmentAction(newDept)
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
@@ -126,8 +129,7 @@ export default function DepartmentManager({
       setIsAddModalOpen(false)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to create department.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -138,14 +140,14 @@ export default function DepartmentManager({
     e.preventDefault()
     if (!editingDept) return
     setFeedback(null)
+    setModalError(null)
     const res = await updateDepartmentAction({ deptCode: editingDept.deptcode, deptName: editName })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setEditingDept(null)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to update department.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -412,6 +414,7 @@ export default function DepartmentManager({
                       <button
                         type="button"
                         onClick={() => {
+                          setModalError(null)
                           setEditingDept(d)
                           setEditName(d.deptname ?? '')
                         }}
@@ -467,12 +470,17 @@ export default function DepartmentManager({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setModalError(null)
+                  setIsAddModalOpen(false)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
@@ -535,12 +543,17 @@ export default function DepartmentManager({
               </div>
               <button
                 type="button"
-                onClick={() => setEditingDept(null)}
+                onClick={() => {
+                  setModalError(null)
+                  setEditingDept(null)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleUpdate} className="space-y-4 text-xs">
               <div>
