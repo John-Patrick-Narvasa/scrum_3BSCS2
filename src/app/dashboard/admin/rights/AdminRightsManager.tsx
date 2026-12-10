@@ -3,6 +3,7 @@
 
 import React, { useState, useMemo, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   approveUserAction,
   setUserBlockStatusAction,
@@ -129,7 +130,7 @@ export default function AdminRightsManager({
   }
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'blocked'>('all')
   const [searchTerm, setSearchTerm] = useState('')
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [, setFeedback] = useFeedbackToast()
 
   // User table sorting
   const [userSortField, setUserSortField] = useState<UserSortField>('created_at')
@@ -444,24 +445,6 @@ export default function AdminRightsManager({
           </span>
         </div>
       </div>
-
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-sm border flex items-center gap-2.5 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-          }`}
-        >
-          {feedback.type === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
-      )}
 
       {/* Sub-Tabs Navigation (Users, Access Requests with pending badge, and Superadmin Audit Trail) */}
       <div className="flex items-center gap-2 border-b border-gray-200 dark:border-dark-border overflow-x-auto">

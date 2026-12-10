@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   createCustomerAction,
   updateCustomerAction,
@@ -152,12 +153,7 @@ export default function CustomerManager({
 
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
-  const [feedback, setFeedback] = useState<{
-    type: 'ok' | 'err'
-    text: string
-    details?: string[]
-  } | null>(null)
-  const [showDetails, setShowDetails] = useState(false)
+  const [, setFeedback] = useFeedbackToast()
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -307,7 +303,6 @@ export default function CustomerManager({
     if (!deleteConfirmCust) return
     const custNo = deleteConfirmCust.custno
     setFeedback(null)
-    setShowDetails(false)
 
     const res = await deleteCustomerAction({ custNo })
     setDeleteConfirmCust(null)
@@ -375,48 +370,6 @@ export default function CustomerManager({
           </button>
         )}
       </div>
-
-      {/* Feedback Alert with Read More details */}
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-xs border flex flex-col gap-2 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {feedback.type === 'ok' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-              )}
-              <span className="font-semibold">{feedback.text}</span>
-            </div>
-            {feedback.details && (
-              <button
-                type="button"
-                onClick={() => setShowDetails(!showDetails)}
-                className="underline font-bold text-xs hover:opacity-80"
-              >
-                {showDetails ? 'Hide details' : 'Read more'}
-              </button>
-            )}
-          </div>
-          {showDetails && feedback.details && (
-            <div className="pl-6 pt-1 space-y-1 text-[11px] border-t border-maroon/20 mt-1">
-              <span className="font-bold">Related blocking constraints:</span>
-              <ul className="list-disc pl-4 space-y-0.5">
-                {feedback.details.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Search & Status Filter Bar with Add Button Beside */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-dark-surface p-3.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-card">
@@ -661,22 +614,38 @@ export default function CustomerManager({
                 </select>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? 'Creating...' : 'Create Customer'}
-                </button>
-              </div>
+              {(() => {
+                const name = newCustomer.custName.trim().toLowerCase()
+                const isDup =
+                  Boolean(name) &&
+                  customers.some((c) => (c.custname ?? '').trim().toLowerCase() === name)
+                return (
+                  <>
+                    {isDup && (
+                      <p className="text-[11px] font-semibold text-maroon dark:text-red-300 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>A customer named &ldquo;{newCustomer.custName.trim()}&rdquo; already exists.</span>
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-3 border-t">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddModalOpen(false)}
+                        className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || isDup}
+                        className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isSubmitting ? 'Creating...' : 'Create Customer'}
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
             </form>
           </div>
         </div>

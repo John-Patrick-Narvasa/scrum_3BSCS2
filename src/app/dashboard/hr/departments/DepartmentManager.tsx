@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   createDepartmentAction,
   updateDepartmentAction,
@@ -61,13 +62,24 @@ export default function DepartmentManager({
 
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; details?: string } | null>(null)
-  const [showErrorDetails, setShowErrorDetails] = useState(false)
+  const [, setFeedback] = useFeedbackToast()
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [newDept, setNewDept] = useState({ deptCode: '', deptName: '' })
   const [editingDept, setEditingDept] = useState<DepartmentRow | null>(null)
+
+  const duplicateDeptReason = useMemo(() => {
+    const code = newDept.deptCode.trim().toUpperCase()
+    const name = newDept.deptName.trim().toLowerCase()
+    if (code && departments.some((d) => d.deptcode.trim().toUpperCase() === code)) {
+      return `Department code "${code}" already exists.`
+    }
+    if (name && departments.some((d) => (d.deptname ?? '').trim().toLowerCase() === name)) {
+      return `Department name "${newDept.deptName.trim()}" already exists.`
+    }
+    return null
+  }, [departments, newDept.deptCode, newDept.deptName])
   const [editName, setEditName] = useState('')
   const [deleteConfirmDept, setDeleteConfirmDept] = useState<DepartmentRow | null>(null)
   const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
@@ -173,7 +185,6 @@ export default function DepartmentManager({
     const deptCode = deleteConfirmDept.deptcode
     setDeleteConfirmDept(null)
     setFeedback(null)
-    setShowErrorDetails(false)
 
     const res = await deleteDepartmentAction({ deptCode })
     if (res.success) {
@@ -237,42 +248,6 @@ export default function DepartmentManager({
           </button>
         )}
       </div>
-
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-sm border space-y-2 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {feedback.type === 'ok' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-              )}
-              <span>{feedback.text}</span>
-            </div>
-            {feedback.details && (
-              <button
-                type="button"
-                onClick={() => setShowErrorDetails(!showErrorDetails)}
-                className="text-xs underline hover:no-underline font-semibold"
-              >
-                {showErrorDetails ? 'Read less' : 'Read more'}
-              </button>
-            )}
-          </div>
-          {feedback.details && showErrorDetails && (
-            <div className="text-xs p-2.5 bg-white/70 dark:bg-black/30 rounded border border-current font-mono whitespace-pre-wrap">
-              {feedback.details}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Filter Bar with Add Button beside search */}
       <div className="bg-white dark:bg-dark-surface p-3.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-card flex flex-col sm:flex-row gap-3 items-center justify-between">
@@ -524,6 +499,13 @@ export default function DepartmentManager({
                 />
               </div>
 
+              {duplicateDeptReason && (
+                <p className="text-[11px] font-semibold text-maroon dark:text-red-300 flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{duplicateDeptReason}</span>
+                </p>
+              )}
+
               <div className="flex justify-end gap-2 pt-3 border-t border-gray-200 dark:border-dark-border">
                 <button
                   type="button"
@@ -534,7 +516,7 @@ export default function DepartmentManager({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || Boolean(duplicateDeptReason)}
                   className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? 'Creating...' : 'Create Department'}

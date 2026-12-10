@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import Navbar from './Navbar'
 import Sidebar, { SUBSYSTEM_NAVIGATION, canAccessNavItem } from './Sidebar'
+import { ToastProvider } from './ui/ToastProvider'
 import { ShieldAlert, ArrowLeft, Clock, KeyRound } from 'lucide-react'
 
 interface Props {
@@ -63,6 +64,7 @@ export default function DashboardShell({
     : true
 
   return (
+    <ToastProvider>
     <div className="h-screen overflow-hidden print:h-auto print:overflow-visible print:block bg-[#FAF7F0] dark:bg-dark-bg text-[#1C2A1E] dark:text-dark-text flex flex-col transition-colors">
       <Navbar
         userEmail={userEmail}
@@ -159,5 +161,6 @@ export default function DashboardShell({
         </main>
       </div>
     </div>
+    </ToastProvider>
   )
 }

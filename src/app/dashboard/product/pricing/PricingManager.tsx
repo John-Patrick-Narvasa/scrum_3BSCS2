@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   addPriceAction,
   updatePriceAction,
@@ -48,7 +49,7 @@ export default function PricingManager({
 
   const [filterProdCode, setFilterProdCode] = useState(initialProdCode)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [, setFeedback] = useFeedbackToast()
 
   const initialDefaultProd = initialProdCode || products[0]?.prodcode || ''
   const getLatestPriceStr = (code: string) => {
@@ -247,19 +248,6 @@ export default function PricingManager({
         </Link>
       </div>
 
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-sm border transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-          }`}
-        >
-          {feedback.text}
-        </div>
-      )}
-
       {/* Filter */}
       <form
         onSubmit={handleFilter}
@@ -391,12 +379,29 @@ export default function PricingManager({
               </div>
             )}
 
-            <button
-              type="submit"
-              className="px-4 py-2 bg-primary-green text-white text-xs font-semibold rounded hover:bg-primary-hover transition shadow-sm"
-            >
-              Add Price Entry
-            </button>
+            {(() => {
+              const isDup =
+                Boolean(newPrice.prodCode && newPrice.effDate) &&
+                initialPrices.some(
+                  (p) => p.prodcode === newPrice.prodCode && p.effdate === newPrice.effDate
+                )
+              return (
+                <>
+                  {isDup && (
+                    <p className="text-[11px] font-semibold text-maroon dark:text-red-300">
+                      A price entry for {newPrice.prodCode} on {newPrice.effDate} already exists.
+                    </p>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={isDup}
+                    className="px-4 py-2 bg-primary-green text-white text-xs font-semibold rounded hover:bg-primary-hover transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Add Price Entry
+                  </button>
+                </>
+              )
+            })()}
           </form>
         )}
 

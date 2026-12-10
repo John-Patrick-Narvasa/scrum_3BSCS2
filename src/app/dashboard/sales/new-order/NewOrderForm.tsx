@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import { createSaleAction, getCustomerPreviousOrdersAction } from '@/lib/actions/sales.actions'
 import { getPriceAsOfDateAction } from '@/lib/actions/prod.actions'
 import { Plus, Trash2, ArrowLeft, CheckCircle2, AlertCircle, ShoppingCart, History } from 'lucide-react'
@@ -39,7 +40,7 @@ export default function NewOrderForm({ customers, employees, products, role, rig
     { transno: string; salesdate: string; lines: { prodCode: string; quantity: number }[] }[]
   >([])
   const [selectedCopyOrder, setSelectedCopyOrder] = useState('')
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [, setFeedback] = useFeedbackToast()
   const [submitting, setSubmitting] = useState(false)
 
   // Fetch customer's previous orders for history-assisted repeat ordering (per logged-in account)
@@ -160,23 +161,6 @@ export default function NewOrderForm({ customers, employees, products, role, rig
 
   return (
     <div className="space-y-5 text-xs">
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-xs border flex items-center gap-2 ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
-          }`}
-        >
-          {feedback.type === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
-      )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
         {/* Header Fields */}
