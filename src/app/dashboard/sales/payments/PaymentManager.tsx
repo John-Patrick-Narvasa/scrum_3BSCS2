@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   recordPaymentAction,
   updatePaymentAction,
@@ -88,7 +89,7 @@ export default function PaymentManager({
   }, [initialPayments])
 
   const [filters, setFilters] = useState(initialFilters)
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [, setFeedback] = useFeedbackToast()
 
   // Sorting state
   const [sortField, setSortField] = useState<SortField>('paydate')
@@ -318,24 +319,6 @@ export default function PaymentManager({
           )}
         </div>
       </div>
-
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-sm border flex items-center gap-2.5 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-          }`}
-        >
-          {feedback.type === 'ok' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-          )}
-          <span>{feedback.text}</span>
-        </div>
-      )}
 
       {/* Customer Receivables Summary (v_customer_balance) */}
       <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-lg p-4 shadow-card space-y-3">

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { getCurrentAuthUserContext, ROLE_PRESETS } from '@/lib/services/auth.service'
+import { isRequestableRoleActive } from '@/lib/utils/role-request'
 import { sendEmail } from '@/lib/services/email.service'
 import {
   assertAdminOrSuperadmin,
@@ -77,6 +78,16 @@ export async function submitRoleRequestAction(input: {
       return {
         success: false,
         error: 'Pending accounts cannot submit role requests until approved by an administrator.',
+      }
+    }
+
+    const alreadyActive = parsed.data.requestedRoles.filter((r) =>
+      isRequestableRoleActive(r, ctx.actualRole ?? ctx.profile.role, ctx.rights ?? [])
+    )
+    if (alreadyActive.length > 0) {
+      return {
+        success: false,
+        error: `You already hold active access for: ${alreadyActive.join(', ')}.`,
       }
     }
 

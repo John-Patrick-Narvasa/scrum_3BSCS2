@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   addJobHistoryAction,
   updateJobHistoryAction,
@@ -83,8 +84,7 @@ export default function JobHistoryManager({
 
   const [q, setQ] = useState(initialQuery)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string; details?: string } | null>(null)
-  const [showErrorDetails, setShowErrorDetails] = useState(false)
+  const [, setFeedback] = useFeedbackToast()
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -267,7 +267,6 @@ export default function JobHistoryManager({
     const { empno, jobcode, effdate } = deleteConfirmRecord
     setDeleteConfirmRecord(null)
     setFeedback(null)
-    setShowErrorDetails(false)
 
     const res = await deleteJobHistoryAction({ empNo: empno, jobCode: jobcode, effDate: effdate })
     if (res.success) {
@@ -324,42 +323,6 @@ export default function JobHistoryManager({
           </button>
         )}
       </div>
-
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-sm border space-y-2 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              {feedback.type === 'ok' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-              )}
-              <span>{feedback.text}</span>
-            </div>
-            {feedback.details && (
-              <button
-                type="button"
-                onClick={() => setShowErrorDetails(!showErrorDetails)}
-                className="text-xs underline hover:no-underline font-semibold"
-              >
-                {showErrorDetails ? 'Read less' : 'Read more'}
-              </button>
-            )}
-          </div>
-          {feedback.details && showErrorDetails && (
-            <div className="text-xs p-2.5 bg-white/70 dark:bg-black/30 rounded border border-current font-mono whitespace-pre-wrap">
-              {feedback.details}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Filter Bar */}
       <div className="bg-white dark:bg-dark-surface p-3.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-card flex flex-col sm:flex-row gap-3 items-center justify-between">
@@ -835,22 +798,39 @@ export default function JobHistoryManager({
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-gray-200 dark:border-dark-border">
-                <button
-                  type="button"
-                  onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-border text-gray-700 dark:text-gray-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSubmitting ? 'Saving...' : 'Save Entry'}
-                </button>
-              </div>
+              {(() => {
+                const isDup =
+                  Boolean(newForm.empNo && newForm.effDate) &&
+                  initialRecords.some(
+                    (r) => r.empno === newForm.empNo && r.effdate === newForm.effDate
+                  )
+                return (
+                  <>
+                    {isDup && (
+                      <p className="text-[11px] font-semibold text-maroon dark:text-red-300 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                        <span>This employee already has a job history record on {newForm.effDate}.</span>
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-3 border-t border-gray-200 dark:border-dark-border">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddModalOpen(false)}
+                        className="px-4 py-2 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-border text-gray-700 dark:text-gray-300"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || isDup}
+                        className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {isSubmitting ? 'Saving...' : 'Save Entry'}
+                      </button>
+                    </div>
+                  </>
+                )
+              })()}
             </form>
           </div>
         </div>

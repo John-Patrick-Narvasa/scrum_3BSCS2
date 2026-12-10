@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
 import {
   updateSaleHeaderAction,
   deleteSaleAction,
@@ -78,12 +79,7 @@ export default function OrdersManager({
   }, [initialSales])
 
   const [filters, setFilters] = useState(initialFilters)
-  const [feedback, setFeedback] = useState<{
-    type: 'ok' | 'err'
-    text: string
-    details?: string[]
-  } | null>(null)
-  const [showDetails, setShowDetails] = useState(false)
+  const [, setFeedback] = useFeedbackToast()
 
   // Modals
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false)
@@ -225,7 +221,6 @@ export default function OrdersManager({
     if (!deleteConfirmSale) return
     const transNo = deleteConfirmSale.transno
     setFeedback(null)
-    setShowDetails(false)
 
     const res = await deleteSaleAction({ transNo })
     setDeleteConfirmSale(null)
@@ -389,48 +384,6 @@ export default function OrdersManager({
           )}
         </div>
       </div>
-
-      {/* Feedback Alert with Read More */}
-      {feedback && (
-        <div
-          role="alert"
-          className={`p-3.5 rounded-lg text-xs border flex flex-col gap-2 transition ${
-            feedback.type === 'ok'
-              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
-              : 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              {feedback.type === 'ok' ? (
-                <CheckCircle2 className="w-4 h-4 shrink-0 text-leaf-green" />
-              ) : (
-                <AlertCircle className="w-4 h-4 shrink-0 text-maroon" />
-              )}
-              <span className="font-semibold">{feedback.text}</span>
-            </div>
-            {feedback.details && (
-              <button
-                type="button"
-                onClick={() => setShowDetails(!showDetails)}
-                className="underline font-bold text-xs hover:opacity-80"
-              >
-                {showDetails ? 'Hide details' : 'Read more'}
-              </button>
-            )}
-          </div>
-          {showDetails && feedback.details && (
-            <div className="pl-6 pt-1 space-y-1 text-[11px] border-t border-maroon/20 mt-1">
-              <span className="font-bold">Related blocking constraints:</span>
-              <ul className="list-disc pl-4 space-y-0.5">
-                {feedback.details.map((d, i) => (
-                  <li key={i}>{d}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Search & Filter Bar with Add Button Beside */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-dark-surface p-3.5 rounded-lg border border-gray-200 dark:border-dark-border shadow-card">

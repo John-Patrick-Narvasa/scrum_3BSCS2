@@ -3,6 +3,8 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import { isRequestableRoleActive } from '@/lib/utils/role-request'
 import {
   Settings,
   Moon,
@@ -135,7 +137,7 @@ export default function SettingsManager({
   const [selectedReqRoles, setSelectedReqRoles] = useState<RequestableRoleKey[]>([])
   const [reqReason, setReqReason] = useState('')
   const [reqSubmitting, setReqSubmitting] = useState(false)
-  const [reqFeedback, setReqFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [, setReqFeedback] = useFeedbackToast()
   const [myRequests, setMyRequests] = useState<any[]>(initialRequests)
 
   useEffect(() => {
@@ -223,6 +225,7 @@ export default function SettingsManager({
   }
 
   function toggleRequestRole(roleKey: RequestableRoleKey) {
+    if (isRequestableRoleActive(roleKey, actualRole, rights)) return
     setSelectedReqRoles((prev) =>
       prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
     )
@@ -902,23 +905,6 @@ export default function SettingsManager({
 
           {openModules.accessRequest && (
             <div className="p-5 border-t border-gray-100 dark:border-dark-border space-y-4">
-              {reqFeedback && (
-                <div
-                  role="alert"
-                  className={`p-3 rounded-lg text-xs flex items-center gap-2 border ${
-                    reqFeedback.type === 'ok'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green/40 text-primary-green dark:text-leaf-green'
-                      : 'bg-red-50 dark:bg-red-950/30 border-maroon/40 text-maroon dark:text-red-300'
-                  }`}
-                >
-                  {reqFeedback.type === 'ok' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{reqFeedback.text}</span>
-                </div>
-              )}
 
               {accountStatus === 'blocked' ? (
                 <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-maroon/30 text-xs text-maroon dark:text-red-300">
@@ -936,25 +922,50 @@ export default function SettingsManager({
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {REQUESTABLE_ROLE_OPTIONS.map((opt) => {
-                        const checked = selectedReqRoles.includes(opt.key)
+                        const isHeld = isRequestableRoleActive(opt.key, actualRole, rights)
+                        const isPending =
+                          !isHeld &&
+                          myRequests.some(
+                            (r) =>
+                              r.status === 'pending' &&
+                              Array.isArray(r.requested_roles) &&
+                              r.requested_roles.includes(opt.key)
+                          )
+                        const isDisabled = isHeld || isPending
+                        const checked = !isDisabled && selectedReqRoles.includes(opt.key)
                         return (
                           <label
                             key={opt.key}
-                            className={`p-3 rounded-lg border text-xs cursor-pointer flex items-start gap-2.5 transition ${
-                              checked
-                                ? 'border-primary-green bg-emerald-50/70 dark:bg-emerald-950/30 ring-1 ring-primary-green'
-                                : 'border-gray-200 dark:border-dark-border hover:bg-gray-50 dark:hover:bg-dark-bg'
+                            className={`p-3 rounded-lg border text-xs flex items-start gap-2.5 transition ${
+                              isDisabled
+                                ? 'border-gray-200 dark:border-dark-border bg-gray-100/80 dark:bg-dark-bg/60 opacity-60 cursor-not-allowed'
+                                : checked
+                                ? 'cursor-pointer border-primary-green bg-emerald-50/70 dark:bg-emerald-950/30 ring-1 ring-primary-green'
+                                : 'cursor-pointer border-gray-200 dark:border-dark-border hover:bg-gray-50 dark:hover:bg-dark-bg'
                             }`}
                           >
                             <input
                               type="checkbox"
                               checked={checked}
+                              disabled={isDisabled}
                               onChange={() => toggleRequestRole(opt.key)}
-                              className="mt-0.5 rounded text-primary-green focus:ring-primary-green"
+                              className="mt-0.5 rounded text-primary-green focus:ring-primary-green disabled:opacity-50 disabled:cursor-not-allowed"
                             />
-                            <div>
-                              <div className="font-bold text-charcoal-text dark:text-dark-text">
-                                {opt.label}
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-charcoal-text dark:text-dark-text">
+                                  {opt.label}
+                                </span>
+                                {isHeld && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-primary-green dark:bg-emerald-950 dark:text-leaf-green shrink-0">
+                                    Active
+                                  </span>
+                                )}
+                                {isPending && (
+                                  <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 shrink-0">
+                                    Pending
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] text-muted-text dark:text-dark-muted">
                                 {opt.description}
