@@ -264,45 +264,52 @@ export async function verifyOtpCodeAction(raw: {
       // Sign out so user proceeds cleanly through Login as an initial pending user
       await supabase.auth.signOut()
     } else {
-      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+      const serviceClient = createServiceClient()
+      const { data: createdUser, error: createError } = await serviceClient.auth.admin.createUser({
         email: pending.email,
         password: pending.password,
-        options: {
-          data: {
-            firstname: pending.firstName,
-            lastname: pending.lastName,
-            first_name: pending.firstName,
-            last_name: pending.lastName,
-          },
+        email_confirm: true,
+        user_metadata: {
+          otp_verified: true,
+          firstname: pending.firstName,
+          lastname: pending.lastName,
+          first_name: pending.firstName,
+          last_name: pending.lastName,
         },
       })
 
-      if (signUpError) {
-        return { success: false, error: signUpError.message }
+      if (createError) {
+        const msg = createError.message.toLowerCase()
+        if (msg.includes('already') || msg.includes('exists') || msg.includes('registered')) {
+          return {
+            success: false,
+            error: 'An account with this email already exists. Please sign in instead.',
+          }
+        }
+        return { success: false, error: createError.message }
       }
 
-      if (signUpData.user?.identities && signUpData.user.identities.length === 0) {
+      if (!createdUser.user) {
+        return { success: false, error: 'Failed to create user account.' }
+      }
+
+      const { error: profileError } = await serviceClient.from('app_user').upsert(
+        {
+          id: createdUser.user.id,
+          email: pending.email,
+          firstname: pending.firstName,
+          lastname: pending.lastName,
+          role: 'user',
+          status: 'pending',
+        },
+        { onConflict: 'id' }
+      )
+
+      if (profileError) {
         return {
           success: false,
-          error: 'An account with this email already exists. Please sign in instead.',
+          error: `Account created in auth, but profile provisioning failed: ${profileError.message}`,
         }
-      }
-
-      if (signUpData.user) {
-        await supabase.from('app_user').upsert(
-          {
-            id: signUpData.user.id,
-            email: pending.email,
-            firstname: pending.firstName,
-            lastname: pending.lastName,
-            role: 'user',
-            status: 'pending',
-          },
-          { onConflict: 'id' }
-        )
-
-        // Ensure session is signed out until approved by admin
-        await supabase.auth.signOut()
       }
     }
 
