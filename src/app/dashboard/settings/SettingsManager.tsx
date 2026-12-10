@@ -889,7 +889,7 @@ export default function SettingsManager({
                   Request Access &amp; Role Promotion
                 </h2>
                 <p className="text-[11px] text-muted-text dark:text-dark-muted">
-                  Request subrole or system permissions from administrators (available for pending &amp; active users)
+                  Request subrole or system permissions from administrators (available for approved/active users)
                 </p>
               </div>
             </div>
@@ -923,6 +923,10 @@ export default function SettingsManager({
               {accountStatus === 'blocked' ? (
                 <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-maroon/30 text-xs text-maroon dark:text-red-300">
                   Blocked accounts cannot submit access requests.
+                </div>
+              ) : accountStatus !== 'active' ? (
+                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/50 text-xs text-amber-900 dark:text-amber-200">
+                  Your account is currently <strong>pending</strong> administrator approval. You cannot submit role requests until your account is approved.
                 </div>
               ) : (
                 <form onSubmit={handleRoleRequestSubmit} className="space-y-4">

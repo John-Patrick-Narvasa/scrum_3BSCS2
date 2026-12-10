@@ -73,6 +73,12 @@ export async function submitRoleRequestAction(input: {
     if (ctx.profile.status === 'blocked') {
       return { success: false, error: 'Blocked accounts cannot submit access requests.' }
     }
+    if (ctx.profile.status !== 'active') {
+      return {
+        success: false,
+        error: 'Pending accounts cannot submit role requests until approved by an administrator.',
+      }
+    }
 
     const supabase = await createClient()
     const { data: requestId, error } = await (supabase as any).rpc('submit_role_request', {
