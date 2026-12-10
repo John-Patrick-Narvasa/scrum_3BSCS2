@@ -8,7 +8,14 @@ export default async function AdminRightsPage() {
   const ctx = await getCurrentAuthUserContext()
   const role = ctx?.actualRole ?? ctx?.profile?.role ?? 'user'
 
-  const [users, { data: catalog }, { data: allUserRights }, auditLogs, { data: roleRequests }, { data: rolePresets }] = await Promise.all([
+  const [
+    users,
+    { data: catalog },
+    { data: allUserRights },
+    auditLogs,
+    { data: roleRequests, error: roleRequestsError },
+    { data: rolePresets, error: rolePresetsError },
+  ] = await Promise.all([
     getUsersList(),
     supabase.from('right_catalog').select('*').order('module_code').order('right_code'),
     supabase.from('user_right').select('user_id, right_code'),
@@ -20,6 +27,13 @@ export default async function AdminRightsPage() {
       .limit(100),
     (supabase as any).from('role_preset').select('role_key, right_code'),
   ])
+
+  if (roleRequestsError) {
+    console.error('[AdminRightsPage] Failed to load role_request:', roleRequestsError.message)
+  }
+  if (rolePresetsError) {
+    console.error('[AdminRightsPage] Failed to load role_preset:', rolePresetsError.message)
+  }
 
   const userRightsMap: Record<string, string[]> = {}
   for (const row of allUserRights ?? []) {
