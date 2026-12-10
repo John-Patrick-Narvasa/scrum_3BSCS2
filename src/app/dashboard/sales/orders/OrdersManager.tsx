@@ -717,8 +717,10 @@ export default function OrdersManager({
                 }))}
                 role={role}
                 rights={rights}
-                onSuccess={() => {
+                onSuccess={(message) => {
                   setIsNewOrderModalOpen(false)
+                  setFeedback({ type: 'ok', text: message || 'Sales order created.' })
+                  window.scrollTo({ top: 0, behavior: 'smooth' })
                   router.refresh()
                 }}
               />

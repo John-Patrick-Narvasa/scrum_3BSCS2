@@ -267,6 +267,24 @@ export async function getEmployeeProfileTimeline(empNo: string) {
 // createEmployee() - generate empNo sequence and insert employee record
 export async function createEmployee(input: CreateEmployeeInput) {
   const supabase = await createClient()
+  const firstName = input.firstName.trim()
+  const lastName = input.lastName.trim()
+
+  const { data: existing, error: dupError } = await supabase
+    .from('employee')
+    .select('empno, is_deleted')
+    .ilike('firstname', firstName)
+    .ilike('lastname', lastName)
+    .eq('birthdate', input.birthDate)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate employee: "${firstName} ${lastName}" (${input.birthDate}) already exists as ${existing.empno}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
 
   // Generate next sequence ID from 006_ids.sql
   const { data: nextEmpNo, error: seqError } = await supabase.rpc('next_empno')
@@ -278,8 +296,8 @@ export async function createEmployee(input: CreateEmployeeInput) {
     .from('employee')
     .insert({
       empno: nextEmpNo,
-      lastname: input.lastName,
-      firstname: input.firstName,
+      lastname: lastName,
+      firstname: firstName,
       gender: input.gender,
       birthdate: input.birthDate,
       hiredate: input.hireDate,
@@ -295,16 +313,35 @@ export async function createEmployee(input: CreateEmployeeInput) {
 // updateEmployee() - update employee info (validates sepDate >= hireDate rule)
 export async function updateEmployee(input: UpdateEmployeeInput) {
   const supabase = await createClient()
+  const firstName = input.firstName.trim()
+  const lastName = input.lastName.trim()
 
   if (input.sepDate && input.sepDate < input.hireDate) {
     throw new Error('Separation date cannot precede hire date.')
   }
 
+  const { data: existing, error: dupError } = await supabase
+    .from('employee')
+    .select('empno, is_deleted')
+    .ilike('firstname', firstName)
+    .ilike('lastname', lastName)
+    .eq('birthdate', input.birthDate)
+    .neq('empno', input.empNo)
+    .limit(1)
+    .maybeSingle()
+
+  if (dupError) throw new Error(dupError.message)
+  if (existing) {
+    throw new Error(
+      `Duplicate employee: "${firstName} ${lastName}" (${input.birthDate}) already exists as ${existing.empno}${existing.is_deleted ? ' (Inactive)' : ''}.`
+    )
+  }
+
   const { data, error } = await supabase
     .from('employee')
     .update({
-      lastname: input.lastName,
-      firstname: input.firstName,
+      lastname: lastName,
+      firstname: firstName,
       gender: input.gender,
       birthdate: input.birthDate,
       hiredate: input.hireDate,

@@ -71,6 +71,7 @@ export default function DepartmentManager({
   const [editName, setEditName] = useState('')
   const [deleteConfirmDept, setDeleteConfirmDept] = useState<DepartmentRow | null>(null)
   const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Sorting
   const [sortField, setSortField] = useState<SortField>('deptcode')
@@ -120,37 +121,50 @@ export default function DepartmentManager({
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await createDepartmentAction(newDept)
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setNewDept({ deptCode: '', deptName: '' })
-      setIsAddModalOpen(false)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to create department.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
-      })
+    setIsSubmitting(true)
+    try {
+      const res = await createDepartmentAction(newDept)
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setNewDept({ deptCode: '', deptName: '' })
+        setIsAddModalOpen(false)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to create department.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
   async function handleUpdate(e: React.FormEvent) {
     e.preventDefault()
-    if (!editingDept) return
+    if (!editingDept || isSubmitting) return
     setFeedback(null)
     setModalError(null)
-    const res = await updateDepartmentAction({ deptCode: editingDept.deptcode, deptName: editName })
-    if (res.success) {
-      setFeedback({ type: 'ok', text: res.message! })
-      setEditingDept(null)
-      router.refresh()
-    } else {
-      setModalError({
-        text: res.error || 'Failed to update department.',
-        details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
-      })
+    setIsSubmitting(true)
+    try {
+      const res = await updateDepartmentAction({ deptCode: editingDept.deptcode, deptName: editName })
+      if (res.success) {
+        setFeedback({ type: 'ok', text: res.message! })
+        setEditingDept(null)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        router.refresh()
+      } else {
+        setModalError({
+          text: res.error || 'Failed to update department.',
+          details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
+        })
+      }
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -520,9 +534,10 @@ export default function DepartmentManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Create Department
+                  {isSubmitting ? 'Creating...' : 'Create Department'}
                 </button>
               </div>
             </form>
@@ -589,9 +604,10 @@ export default function DepartmentManager({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save Changes
+                  {isSubmitting ? 'Saving...' : 'Save Changes'}
                 </button>
               </div>
             </form>

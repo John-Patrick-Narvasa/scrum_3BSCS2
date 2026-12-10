@@ -254,8 +254,17 @@ export async function restoreSaleLineAction(input: SaleLineKeyInput) {
 
 export async function getCustomerPreviousOrdersAction(custNo: string) {
   try {
-    await requireRight('SALE_ADD')
+    const ctx = await requireRight('SALE_ADD')
     if (!custNo.trim()) return { success: true, orders: [] as any[] }
+
+    // Scope copy-from-previous-order history to the currently signed-in user account
+    const fullName = `${ctx.profile?.firstname ?? ''} ${ctx.profile?.lastname ?? ''}`.trim()
+    if (!fullName) return { success: true, orders: [] as any[] }
+
+    const escapedName = fullName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const ownerStampPattern = new RegExp(
+      `^(?:ADD|EDIT|RESTORE) ${escapedName} \\d{4}-\\d{2}-\\d{2}\\b`
+    )
 
     const supabase = await createClient()
     const { data, error } = await supabase
@@ -264,6 +273,7 @@ export async function getCustomerPreviousOrdersAction(custNo: string) {
         `
         transno,
         salesdate,
+        stamp,
         salesdetail (
           prodcode,
           quantity,
@@ -273,13 +283,15 @@ export async function getCustomerPreviousOrdersAction(custNo: string) {
       )
       .eq('custno', custNo)
       .eq('is_deleted', false)
+      .like('stamp', `% ${fullName} %`)
       .order('salesdate', { ascending: false })
       .order('transno', { ascending: false })
-      .limit(10)
+      .limit(25)
 
     if (error) return { success: false, orders: [] as any[], error: error.message }
 
     const orders = (data ?? [])
+      .filter((s: any) => typeof s.stamp === 'string' && ownerStampPattern.test(s.stamp))
       .map((s: any) => ({
         transno: s.transno,
         salesdate: s.salesdate,
@@ -291,6 +303,7 @@ export async function getCustomerPreviousOrdersAction(custNo: string) {
           })),
       }))
       .filter((o: any) => o.lines.length > 0)
+      .slice(0, 10)
 
     return { success: true, orders }
   } catch (err) {
