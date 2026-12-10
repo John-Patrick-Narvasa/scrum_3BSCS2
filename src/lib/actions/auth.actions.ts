@@ -294,36 +294,36 @@ export async function verifyOtpCodeAction(raw: {
         return { success: false, error: 'Failed to create user account.' }
       }
 
-      const { error: confirmError } = await serviceClient.auth.admin.updateUserById(
-        createdUser.user.id,
-        { email_confirm: true }
-      )
-
-      if (confirmError) {
-        await serviceClient.auth.admin.deleteUser(createdUser.user.id).catch(() => {})
-        return {
-          success: false,
-          error: `Account created, but email confirmation failed: ${confirmError.message}`,
-        }
+      // Provision auth.users email_confirmed_at + public.app_user via SECURITY DEFINER RPC
+      // (confirm_verified_app_user runs as postgres, avoiding service_role table-grant issues).
+      type ConfirmVerifiedAppUserRpc = {
+        rpc: (
+          fn: 'confirm_verified_app_user',
+          args: {
+            p_user_id: string
+            p_email: string
+            p_firstname: string
+            p_lastname: string
+            p_clear_password: boolean
+          }
+        ) => Promise<{ data: boolean | null; error: { message: string } | null }>
       }
 
-      const { error: profileError } = await serviceClient.from('app_user').upsert(
-        {
-          id: createdUser.user.id,
-          email: pending.email,
-          firstname: pending.firstName,
-          lastname: pending.lastName,
-          role: 'user',
-          status: 'pending',
-        },
-        { onConflict: 'id' }
-      )
+      const { data: confirmed, error: confirmRpcError } = await (
+        serviceClient as unknown as ConfirmVerifiedAppUserRpc
+      ).rpc('confirm_verified_app_user', {
+        p_user_id: createdUser.user.id,
+        p_email: pending.email,
+        p_firstname: pending.firstName,
+        p_lastname: pending.lastName,
+        p_clear_password: false,
+      })
 
-      if (profileError) {
+      if (confirmRpcError || !confirmed) {
         await serviceClient.auth.admin.deleteUser(createdUser.user.id).catch(() => {})
         return {
           success: false,
-          error: `Profile provisioning failed: ${profileError.message}`,
+          error: `Profile provisioning failed: ${confirmRpcError?.message || 'Unable to confirm verified user.'}`,
         }
       }
     }
