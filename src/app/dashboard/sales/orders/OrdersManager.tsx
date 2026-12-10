@@ -31,6 +31,7 @@ import {
   Check,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 interface Props {
   initialSales: any[]
@@ -88,6 +89,7 @@ export default function OrdersManager({
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false)
   const [deleteConfirmSale, setDeleteConfirmSale] = useState<any | null>(null)
   const [editingSale, setEditingSale] = useState<any | null>(null)
+  const [editModalError, setEditModalError] = useState<string | null>(null)
   const [inspectedOrder, setInspectedOrder] = useState<any | null>(null)
   const [orderLines, setOrderLines] = useState<any[]>([])
   const [loadingLines, setLoadingLines] = useState(false)
@@ -195,6 +197,7 @@ export default function OrdersManager({
   }
 
   function startHeaderEdit(s: any) {
+    setEditModalError(null)
     setEditingSale(s)
     setEditHeaderForm({
       salesDate: s.salesdate ?? '',
@@ -207,13 +210,14 @@ export default function OrdersManager({
     e.preventDefault()
     if (!editingSale) return
     setFeedback(null)
+    setEditModalError(null)
     const res = await updateSaleHeaderAction({ transNo: editingSale.transno, ...editHeaderForm })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setEditingSale(null)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setEditModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
@@ -734,12 +738,17 @@ export default function OrdersManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingSale(null)}
+                onClick={() => {
+                  setEditModalError(null)
+                  setEditingSale(null)
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={editModalError} />
 
             <form onSubmit={handleSaveHeader} className="space-y-3 text-xs">
               <div>

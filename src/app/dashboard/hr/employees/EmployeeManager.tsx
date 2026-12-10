@@ -30,6 +30,7 @@ import {
   Plus,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 import { computeCareerPositionStatuses } from '@/lib/utils/job-history'
 
 type EmployeeRow = Database['public']['Tables']['employee']['Row']
@@ -85,6 +86,7 @@ export default function EmployeeManager({
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [addModalError, setAddModalError] = useState<string | null>(null)
+  const [editModalError, setEditModalError] = useState<string | null>(null)
   const [deleteConfirmEmp, setDeleteConfirmEmp] = useState<EmployeeRow | null>(null)
   const [editingEmp, setEditingEmp] = useState<EmployeeRow | null>(null)
   const [selectedTimeline, setSelectedTimeline] = useState<{
@@ -228,6 +230,7 @@ export default function EmployeeManager({
   }
 
   function startEdit(emp: EmployeeRow) {
+    setEditModalError(null)
     setEditingEmp(emp)
     setEditForm({
       firstName: emp.firstname ?? '',
@@ -243,12 +246,12 @@ export default function EmployeeManager({
     e.preventDefault()
     if (!editingEmp) return
     setFeedback(null)
+    setEditModalError(null)
 
     if (!validate18Years(editForm.birthDate, editForm.hireDate)) {
-      setFeedback({
-        type: 'err',
-        text: 'Validation error: Employee must be at least 18 years old relative to hire date.',
-      })
+      setEditModalError(
+        'Validation error: Employee must be at least 18 years old relative to hire date.'
+      )
       return
     }
 
@@ -258,7 +261,7 @@ export default function EmployeeManager({
       setEditingEmp(null)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setEditModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
@@ -842,12 +845,17 @@ export default function EmployeeManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingEmp(null)}
+                onClick={() => {
+                  setEditModalError(null)
+                  setEditingEmp(null)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={editModalError} />
 
             <form onSubmit={handleUpdate} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">

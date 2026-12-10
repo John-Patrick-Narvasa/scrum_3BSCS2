@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 type JobRow = Database['public']['Tables']['job']['Row']
 
@@ -69,6 +70,7 @@ export default function JobManager({
   const [editingJob, setEditingJob] = useState<JobRow | null>(null)
   const [editDesc, setEditDesc] = useState('')
   const [deleteConfirmJob, setDeleteConfirmJob] = useState<JobRow | null>(null)
+  const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
 
   // Sorting
   const [sortField, setSortField] = useState<SortField>('jobcode')
@@ -119,6 +121,7 @@ export default function JobManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFeedback(null)
+    setModalError(null)
     const res = await createJobAction(newJob)
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
@@ -126,8 +129,7 @@ export default function JobManager({
       setIsAddModalOpen(false)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to create job title.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -138,14 +140,14 @@ export default function JobManager({
     e.preventDefault()
     if (!editingJob) return
     setFeedback(null)
+    setModalError(null)
     const res = await updateJobAction({ jobCode: editingJob.jobcode, jobDesc: editDesc })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setEditingJob(null)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to update job title.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -462,12 +464,17 @@ export default function JobManager({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setModalError(null)
+                  setIsAddModalOpen(false)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
@@ -530,12 +537,17 @@ export default function JobManager({
               </div>
               <button
                 type="button"
-                onClick={() => setEditingJob(null)}
+                onClick={() => {
+                  setModalError(null)
+                  setEditingJob(null)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleUpdate} className="space-y-4 text-xs">
               <div>

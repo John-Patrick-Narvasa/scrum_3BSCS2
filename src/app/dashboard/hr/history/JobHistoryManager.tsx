@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 
 import { CareerPositionStatus } from '@/lib/utils/job-history'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 interface HistoryRecord {
   empno: string
@@ -87,6 +88,7 @@ export default function JobHistoryManager({
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [modalError, setModalError] = useState<{ text: string; details?: string } | null>(null)
   const [newForm, setNewForm] = useState({
     empNo: employees[0]?.empno ?? '',
     jobCode: jobs[0]?.jobcode ?? '',
@@ -195,6 +197,7 @@ export default function JobHistoryManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFeedback(null)
+    setModalError(null)
     const res = await addJobHistoryAction({
       empNo: newForm.empNo,
       jobCode: newForm.jobCode,
@@ -214,8 +217,7 @@ export default function JobHistoryManager({
       setIsAddModalOpen(false)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to record job history entry.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -226,6 +228,7 @@ export default function JobHistoryManager({
     e.preventDefault()
     if (!editingRecord) return
     setFeedback(null)
+    setModalError(null)
     const res = await updateJobHistoryAction({
       empNo: editingRecord.empno,
       jobCode: editingRecord.jobcode,
@@ -238,8 +241,7 @@ export default function JobHistoryManager({
       setEditingRecord(null)
       router.refresh()
     } else {
-      setFeedback({
-        type: 'err',
+      setModalError({
         text: res.error || 'Failed to update job history record.',
         details: res.errors ? JSON.stringify(res.errors, null, 2) : undefined,
       })
@@ -687,12 +689,17 @@ export default function JobHistoryManager({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setModalError(null)
+                  setIsAddModalOpen(false)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
@@ -847,12 +854,17 @@ export default function JobHistoryManager({
               </div>
               <button
                 type="button"
-                onClick={() => setEditingRecord(null)}
+                onClick={() => {
+                  setModalError(null)
+                  setEditingRecord(null)
+                }}
                 className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError?.text ?? null} details={modalError?.details} />
 
             <form onSubmit={handleUpdate} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">

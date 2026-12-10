@@ -25,6 +25,7 @@ import {
   Calendar,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 type ProductUnit = 'pc' | 'ea' | 'mtr' | 'pkg' | 'ltr'
 const UNITS: ProductUnit[] = ['pc', 'ea', 'mtr', 'pkg', 'ltr']
@@ -84,6 +85,7 @@ export default function CatalogManager({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [deleteConfirmProd, setDeleteConfirmProd] = useState<ProductRowWithPrice | null>(null)
   const [editingProd, setEditingProd] = useState<ProductRowWithPrice | null>(null)
+  const [modalError, setModalError] = useState<string | null>(null)
   const [pricingModalProduct, setPricingModalProduct] = useState<ProductRowWithPrice | null>(null)
   const [pricingHistory, setPricingHistory] = useState<any[]>([])
   const [pricingLoading, setPricingLoading] = useState(false)
@@ -180,6 +182,7 @@ export default function CatalogManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFeedback(null)
+    setModalError(null)
     const res = await createProductAction(newProd)
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
@@ -187,11 +190,12 @@ export default function CatalogManager({
       setIsAddModalOpen(false)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
   function startEdit(p: ProductRowWithPrice) {
+    setModalError(null)
     setEditingProd(p)
     setEditForm({
       description: p.description ?? '',
@@ -203,13 +207,14 @@ export default function CatalogManager({
     e.preventDefault()
     if (!editingProd) return
     setFeedback(null)
+    setModalError(null)
     const res = await updateProductAction({ prodCode: editingProd.prodcode, ...editForm })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setEditingProd(null)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
@@ -606,12 +611,17 @@ export default function CatalogManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setModalError(null)
+                  setIsAddModalOpen(false)
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError} />
 
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
               <div>
@@ -702,12 +712,17 @@ export default function CatalogManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingProd(null)}
+                onClick={() => {
+                  setModalError(null)
+                  setEditingProd(null)
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError} />
 
             <form onSubmit={handleUpdate} className="space-y-3 text-xs">
               <div>

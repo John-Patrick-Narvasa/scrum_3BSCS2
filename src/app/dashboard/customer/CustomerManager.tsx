@@ -23,6 +23,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
+import ModalErrorBanner from '@/components/ModalErrorBanner'
 
 type CustomerRow = Database['public']['Tables']['customer']['Row']
 
@@ -70,6 +71,7 @@ export default function CustomerManager({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [deleteConfirmCust, setDeleteConfirmCust] = useState<CustomerRow | null>(null)
   const [editingCust, setEditingCust] = useState<CustomerRow | null>(null)
+  const [modalError, setModalError] = useState<string | null>(null)
 
   // Forms
   const [newCustomer, setNewCustomer] = useState({
@@ -139,6 +141,7 @@ export default function CustomerManager({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     setFeedback(null)
+    setModalError(null)
     const res = await createCustomerAction(newCustomer)
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
@@ -146,11 +149,12 @@ export default function CustomerManager({
       setIsAddModalOpen(false)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
   function startEdit(c: CustomerRow) {
+    setModalError(null)
     setEditingCust(c)
     setEditForm({
       custName: c.custname ?? '',
@@ -163,13 +167,14 @@ export default function CustomerManager({
     e.preventDefault()
     if (!editingCust) return
     setFeedback(null)
+    setModalError(null)
     const res = await updateCustomerAction({ custNo: editingCust.custno, ...editForm })
     if (res.success) {
       setFeedback({ type: 'ok', text: res.message! })
       setEditingCust(null)
       router.refresh()
     } else {
-      setFeedback({ type: 'err', text: res.error || JSON.stringify(res.errors) })
+      setModalError(res.error || JSON.stringify(res.errors))
     }
   }
 
@@ -489,12 +494,17 @@ export default function CustomerManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setIsAddModalOpen(false)}
+                onClick={() => {
+                  setModalError(null)
+                  setIsAddModalOpen(false)
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError} />
 
             <form onSubmit={handleCreate} className="space-y-3 text-xs">
               <div>
@@ -564,12 +574,17 @@ export default function CustomerManager({
               </h2>
               <button
                 type="button"
-                onClick={() => setEditingCust(null)}
+                onClick={() => {
+                  setModalError(null)
+                  setEditingCust(null)
+                }}
                 className="text-gray-400 hover:text-gray-600"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <ModalErrorBanner error={modalError} />
 
             <form onSubmit={handleUpdate} className="space-y-3 text-xs">
               <div>
