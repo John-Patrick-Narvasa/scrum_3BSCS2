@@ -265,12 +265,13 @@ export async function verifyOtpCodeAction(raw: {
       await supabase.auth.signOut()
     } else {
       const serviceClient = createServiceClient()
+      // Create auth user without triggering otp_verified / email_confirm on INSERT,
+      // then confirm email and upsert public.app_user explicitly so any DB error surfaces clearly.
       const { data: createdUser, error: createError } = await serviceClient.auth.admin.createUser({
         email: pending.email,
         password: pending.password,
-        email_confirm: true,
+        email_confirm: false,
         user_metadata: {
-          otp_verified: true,
           firstname: pending.firstName,
           lastname: pending.lastName,
           first_name: pending.firstName,
@@ -293,6 +294,19 @@ export async function verifyOtpCodeAction(raw: {
         return { success: false, error: 'Failed to create user account.' }
       }
 
+      const { error: confirmError } = await serviceClient.auth.admin.updateUserById(
+        createdUser.user.id,
+        { email_confirm: true }
+      )
+
+      if (confirmError) {
+        await serviceClient.auth.admin.deleteUser(createdUser.user.id).catch(() => {})
+        return {
+          success: false,
+          error: `Account created, but email confirmation failed: ${confirmError.message}`,
+        }
+      }
+
       const { error: profileError } = await serviceClient.from('app_user').upsert(
         {
           id: createdUser.user.id,
@@ -306,9 +320,10 @@ export async function verifyOtpCodeAction(raw: {
       )
 
       if (profileError) {
+        await serviceClient.auth.admin.deleteUser(createdUser.user.id).catch(() => {})
         return {
           success: false,
-          error: `Account created in auth, but profile provisioning failed: ${profileError.message}`,
+          error: `Profile provisioning failed: ${profileError.message}`,
         }
       }
     }
