@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   createProductAction,
   updateProductAction,
@@ -80,6 +81,7 @@ export default function CatalogManager({
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [deleteConfirmProd, setDeleteConfirmProd] = useState<ProductRowWithPrice | null>(null)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [editingProd, setEditingProd] = useState<ProductRowWithPrice | null>(null)
   const [modalError, setModalError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -244,6 +246,7 @@ export default function CatalogManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmProd) return
     const prodCode = deleteConfirmProd.prodcode
+    const prodLabel = `${prodCode}${deleteConfirmProd.description ? ` (${deleteConfirmProd.description})` : ''}`
     setFeedback(null)
 
     const res = await deleteProductAction({ prodCode })
@@ -254,15 +257,25 @@ export default function CatalogManager({
       router.refresh()
     } else {
       const errText = res.error || 'Delete failed'
+      const hasChildRef =
+        errText.toLowerCase().includes('sales') ||
+        errText.toLowerCase().includes('price') ||
+        errText.toLowerCase().includes('foreign') ||
+        errText.toLowerCase().includes('active')
       const details: string[] = []
-      if (errText.toLowerCase().includes('sales') || errText.toLowerCase().includes('price') || errText.toLowerCase().includes('foreign')) {
-        details.push('Active price history records registered for this SKU.')
-        details.push('Active sales order line items referencing this product.')
+      if (hasChildRef) {
+        details.push('Active price history or sales line items referencing this SKU.')
       }
       setFeedback({
         type: 'err',
         text: errText,
         details: details.length > 0 ? details : undefined,
+        action: hasChildRef
+          ? {
+              label: 'Read more',
+              onClick: () => setCascadeTarget({ id: prodCode, label: prodLabel }),
+            }
+          : undefined,
       })
     }
   }
@@ -1034,6 +1047,20 @@ export default function CatalogManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="product"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )

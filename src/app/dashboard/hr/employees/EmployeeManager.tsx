@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   createEmployeeAction,
   updateEmployeeAction,
@@ -85,6 +86,7 @@ export default function EmployeeManager({
   const [editModalError, setEditModalError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [deleteConfirmEmp, setDeleteConfirmEmp] = useState<EmployeeRow | null>(null)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [editingEmp, setEditingEmp] = useState<EmployeeRow | null>(null)
   const [selectedTimeline, setSelectedTimeline] = useState<{
     empNo: string
@@ -272,6 +274,7 @@ export default function EmployeeManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmEmp) return
     const empNo = deleteConfirmEmp.empno
+    const empLabel = `${empNo} (${deleteConfirmEmp.firstname ?? ''} ${deleteConfirmEmp.lastname ?? ''})`.trim()
     setFeedback(null)
 
     const res = await deleteEmployeeAction({ empNo })
@@ -281,17 +284,26 @@ export default function EmployeeManager({
       setFeedback({ type: 'ok', text: res.message! })
       router.refresh()
     } else {
-      // Check if refusal is due to child records
       const errText = res.error || 'Cannot delete employee.'
+      const hasChildRef =
+        errText.toLowerCase().includes('sales') ||
+        errText.toLowerCase().includes('jobhistory') ||
+        errText.toLowerCase().includes('child') ||
+        errText.toLowerCase().includes('active')
       const details: string[] = []
-      if (errText.toLowerCase().includes('sales') || errText.toLowerCase().includes('jobhistory') || errText.toLowerCase().includes('child')) {
-        details.push('Active career job history records linked to this employee.')
-        details.push('Active sales order records handled by this employee.')
+      if (hasChildRef) {
+        details.push('Active job history or sales order records linked to this employee.')
       }
       setFeedback({
         type: 'err',
         text: errText,
         details: details.length > 0 ? details : undefined,
+        action: hasChildRef
+          ? {
+              label: 'Read more',
+              onClick: () => setCascadeTarget({ id: empNo, label: empLabel }),
+            }
+          : undefined,
       })
     }
   }
@@ -476,15 +488,17 @@ export default function EmployeeManager({
               className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-dark-border bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
             />
           </div>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value as any)}
-            className="p-1.5 text-xs border border-gray-300 dark:border-dark-border rounded-lg bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active Only</option>
-            <option value="Inactive">Inactive</option>
-          </select>
+          {isAdmin && (
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as any)}
+              className="p-1.5 text-xs border border-gray-300 dark:border-dark-border rounded-lg bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          )}
           <button
             type="submit"
             className="px-3.5 py-1.5 bg-gray-900 text-white dark:bg-gray-700 text-xs font-semibold rounded-lg hover:bg-black transition"
@@ -549,21 +563,22 @@ export default function EmployeeManager({
                   <SortChevron active={sortField === 'sepdate'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
-                <div className="flex items-center gap-1.5">
-                  <span>Status</span>
-                  <SortChevron active={sortField === 'status'} ascending={sortAsc} />
-                </div>
-              </th>
-
-              {/* Audit Stamp Column (Admin & Superadmin Only §4 & §7) */}
+              {/* Status & Audit Stamp Columns (Admin & Superadmin Only §4 & §7) */}
               {isAdmin && (
-                <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
-                  <div className="flex items-center gap-1.5">
-                    <span>Audit Stamp</span>
-                    <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
-                  </div>
-                </th>
+                <>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Status</span>
+                      <SortChevron active={sortField === 'status'} ascending={sortAsc} />
+                    </div>
+                  </th>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Audit Stamp</span>
+                      <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
+                    </div>
+                  </th>
+                </>
               )}
 
               <th className="p-3 text-right">Actions</th>
@@ -572,7 +587,7 @@ export default function EmployeeManager({
           <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
             {sortedEmployees.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 9 : 8} className="p-6 text-center text-gray-400">
+                <td colSpan={isAdmin ? 9 : 7} className="p-6 text-center text-gray-400">
                   No employee records found.
                 </td>
               </tr>
@@ -600,25 +615,26 @@ export default function EmployeeManager({
                     </td>
                     <td className="p-3 font-mono text-xs">{emp.hiredate}</td>
                     <td className="p-3 font-mono text-xs">{emp.sepdate || '-'}</td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          emp.is_deleted
-                            ? 'badge-inactive'
-                            : emp.sepdate
-                            ? 'badge-pending'
-                            : 'badge-active'
-                        }`}
-                      >
-                        {emp.is_deleted ? 'Inactive' : emp.sepdate ? 'Separated' : 'Active'}
-                      </span>
-                    </td>
-
-                    {/* Admin / Superadmin Audit Stamp Column */}
+                    {/* Admin / Superadmin Status & Audit Stamp Columns */}
                     {isAdmin && (
-                      <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={emp.stamp || ''}>
-                        {emp.stamp || '-'}
-                      </td>
+                      <>
+                        <td className="p-3">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              emp.is_deleted
+                                ? 'badge-inactive'
+                                : emp.sepdate
+                                ? 'badge-pending'
+                                : 'badge-active'
+                            }`}
+                          >
+                            {emp.is_deleted ? 'Inactive' : emp.sepdate ? 'Separated' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={emp.stamp || ''}>
+                          {emp.stamp || '-'}
+                        </td>
+                      </>
                     )}
 
                     {/* Action Icon Buttons with Tooltips */}
@@ -1148,21 +1164,39 @@ export default function EmployeeManager({
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddHistOpen(false)}
-                      className="px-3 py-1.5 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-surface"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold"
-                    >
-                      Save Entry
-                    </button>
-                  </div>
+                  {(() => {
+                    const isDupHist =
+                      Boolean(addHistForm.effDate) &&
+                      (selectedTimeline?.records ?? []).some(
+                        (r: any) => r.effdate === addHistForm.effDate
+                      )
+                    return (
+                      <>
+                        {isDupHist && (
+                          <p className="text-[11px] font-semibold text-maroon dark:text-red-300 flex items-center gap-1.5">
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <span>A job history record already exists on {addHistForm.effDate}.</span>
+                          </p>
+                        )}
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsAddHistOpen(false)}
+                            className="px-3 py-1.5 border rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-dark-surface"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={isDupHist}
+                            className="px-3 py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Save Entry
+                          </button>
+                        </div>
+                      </>
+                    )
+                  })()}
                 </form>
               )}
 
@@ -1435,6 +1469,20 @@ export default function EmployeeManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="employee"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )

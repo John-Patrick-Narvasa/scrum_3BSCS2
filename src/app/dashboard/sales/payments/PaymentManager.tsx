@@ -405,17 +405,19 @@ export default function PaymentManager({
           title="Date To"
         />
 
-        <select
-          value={filters.status}
-          onChange={(e) =>
-            setFilters({ ...filters, status: e.target.value as 'Active' | 'Inactive' | 'All' })
-          }
-          className="p-1.5 px-2.5 border border-gray-300 dark:border-dark-border rounded-md bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
-        >
-          <option value="All">All Statuses</option>
-          <option value="Active">Active Only</option>
-          <option value="Inactive">Voided (Inactive)</option>
-        </select>
+        {canSeeStamp && (
+          <select
+            value={filters.status}
+            onChange={(e) =>
+              setFilters({ ...filters, status: e.target.value as 'Active' | 'Inactive' | 'All' })
+            }
+            className="p-1.5 px-2.5 border border-gray-300 dark:border-dark-border rounded-md bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
+          >
+            <option value="All">All Statuses</option>
+            <option value="Active">Active Only</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        )}
 
         <button
           type="submit"
@@ -438,7 +440,9 @@ export default function PaymentManager({
                 <th className="p-3">{renderSortHeader('Audit Stamp', 'stamp')}</th>
               )}
               <th className="p-3">{renderSortHeader('Amount', 'amount')}</th>
-              <th className="p-3">{renderSortHeader('Status', 'status')}</th>
+              {canSeeStamp && (
+                <th className="p-3">{renderSortHeader('Status', 'status')}</th>
+              )}
               <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
@@ -503,15 +507,17 @@ export default function PaymentManager({
                       `$${Number(p.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                     )}
                   </td>
-                  <td className="p-3">
-                    <span
-                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
-                        p.is_deleted ? 'badge-blocked' : 'badge-active'
-                      }`}
-                    >
-                      {p.is_deleted ? 'Voided' : 'Active'}
-                    </span>
-                  </td>
+                  {canSeeStamp && (
+                    <td className="p-3">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
+                          p.is_deleted ? 'badge-blocked' : 'badge-active'
+                        }`}
+                      >
+                        {p.is_deleted ? 'Inactive' : 'Active'}
+                      </span>
+                    </td>
+                  )}
                   <td className="p-3 text-right space-x-1 whitespace-nowrap">
                     {isEditing ? (
                       <div className="inline-flex items-center gap-1">
@@ -549,7 +555,7 @@ export default function PaymentManager({
                             type="button"
                             onClick={() => handleDelete(p.orno)}
                             className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-maroon hover:text-red-700 transition"
-                            title="Void payment receipt"
+                            title="Deactivate payment receipt"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -559,7 +565,7 @@ export default function PaymentManager({
                             type="button"
                             onClick={() => handleRestore(p.orno)}
                             className="p-1.5 rounded hover:bg-amber-50 dark:hover:bg-amber-950/40 text-banana-gold hover:text-amber-600 transition"
-                            title="Restore voided payment"
+                            title="Restore inactive payment"
                           >
                             <RotateCcw className="w-4 h-4" />
                           </button>
@@ -572,7 +578,7 @@ export default function PaymentManager({
             })}
             {sortedPayments.length === 0 && (
               <tr>
-                <td colSpan={canSeeStamp ? 8 : 7} className="p-8 text-center text-gray-400 dark:text-dark-muted">
+                <td colSpan={canSeeStamp ? 8 : 6} className="p-8 text-center text-gray-400 dark:text-dark-muted">
                   No payment receipts found matching current filter criteria.
                 </td>
               </tr>

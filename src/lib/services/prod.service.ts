@@ -241,15 +241,13 @@ export async function softDeleteProduct(prodCode: string) {
     )
   }
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('product')
     .update({ is_deleted: true })
     .eq('prodcode', prodCode)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { prodcode: prodCode, is_deleted: true }
 }
 
 // restoreProduct() - restore inactive product record
@@ -399,16 +397,14 @@ export async function updateProductPrice(input: UpdatePriceInput) {
 export async function softDeleteProductPrice(key: PriceHistoryKeyInput) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('pricehist')
     .update({ is_deleted: true })
     .eq('prodcode', key.prodCode)
     .eq('effdate', key.effDate)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { ...key, is_deleted: true }
 }
 
 // restoreProductPrice() - restore price history row

@@ -98,7 +98,7 @@ export async function deletePaymentAction(input: PaymentOrNoInput) {
     revalidatePaymentRoutes()
     return {
       success: true,
-      message: `Official receipt ${validation.data.orNo} voided (soft-deleted).`,
+      message: `Official receipt ${validation.data.orNo} deactivated.`,
     }
   } catch (err) {
     return {

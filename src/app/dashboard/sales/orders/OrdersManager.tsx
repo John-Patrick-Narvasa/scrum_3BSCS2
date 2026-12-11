@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   updateSaleHeaderAction,
   deleteSaleAction,
@@ -84,6 +85,7 @@ export default function OrdersManager({
   // Modals
   const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false)
   const [deleteConfirmSale, setDeleteConfirmSale] = useState<any | null>(null)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [editingSale, setEditingSale] = useState<any | null>(null)
   const [editModalError, setEditModalError] = useState<string | null>(null)
   const [inspectedOrder, setInspectedOrder] = useState<any | null>(null)
@@ -220,6 +222,7 @@ export default function OrdersManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmSale) return
     const transNo = deleteConfirmSale.transno
+    const saleLabel = `${transNo} (${deleteConfirmSale.custno})`
     setFeedback(null)
 
     const res = await deleteSaleAction({ transNo })
@@ -229,16 +232,26 @@ export default function OrdersManager({
       setFeedback({ type: 'ok', text: res.message! })
       router.refresh()
     } else {
-      const errText = res.error || 'Cannot void sales order.'
+      const errText = res.error || 'Cannot deactivate sales order.'
+      const hasChildRef =
+        errText.toLowerCase().includes('payment') ||
+        errText.toLowerCase().includes('foreign') ||
+        errText.toLowerCase().includes('child') ||
+        errText.toLowerCase().includes('active')
       const details: string[] = []
-      if (errText.toLowerCase().includes('payment') || errText.toLowerCase().includes('foreign') || errText.toLowerCase().includes('child')) {
+      if (hasChildRef) {
         details.push('Active payment receipts already posted against this sales transaction.')
-        details.push('Non-zero collected payments must be adjusted before voiding.')
       }
       setFeedback({
         type: 'err',
         text: errText,
         details: details.length > 0 ? details : undefined,
+        action: hasChildRef
+          ? {
+              label: 'Read more',
+              onClick: () => setCascadeTarget({ id: transNo, label: saleLabel }),
+            }
+          : undefined,
       })
     }
   }
@@ -425,17 +438,19 @@ export default function OrdersManager({
             className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
           />
 
-          <select
-            value={filters.status}
-            onChange={(e) =>
-              setFilters({ ...filters, status: e.target.value as any })
-            }
-            className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active Only</option>
-            <option value="Inactive">Voided (Inactive)</option>
-          </select>
+          {isAdmin && (
+            <select
+              value={filters.status}
+              onChange={(e) =>
+                setFilters({ ...filters, status: e.target.value as any })
+              }
+              className="p-1.5 border border-gray-300 dark:border-dark-border rounded text-xs bg-white dark:bg-dark-bg text-charcoal-text dark:text-dark-text"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          )}
 
           <button
             type="submit"
@@ -487,16 +502,17 @@ export default function OrdersManager({
                   <SortChevron active={sortField === 'sale_total'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
-                <div className="flex items-center gap-1.5">
-                  <span>Status</span>
-                  <SortChevron active={sortField === 'status'} ascending={sortAsc} />
-                </div>
-              </th>
-
-              {/* Audit Stamp Column (Admin & Superadmin Only §4 & §7) */}
+              {/* Status & Audit Stamp Columns (Admin & Superadmin Only §4 & §7) */}
               {isAdmin && (
-                <th className="p-3">Audit Stamp</th>
+                <>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('status')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Status</span>
+                      <SortChevron active={sortField === 'status'} ascending={sortAsc} />
+                    </div>
+                  </th>
+                  <th className="p-3">Audit Stamp</th>
+                </>
               )}
 
               <th className="p-3 text-right">Actions</th>
@@ -505,7 +521,7 @@ export default function OrdersManager({
           <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
             {sortedSales.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 8 : 7} className="p-6 text-center text-gray-400">
+                <td colSpan={isAdmin ? 8 : 6} className="p-6 text-center text-gray-400">
                   No sales order records found.
                 </td>
               </tr>
@@ -543,21 +559,22 @@ export default function OrdersManager({
                     <td className="p-3 text-right font-mono font-semibold">
                       ${Number(s.sale_total ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                     </td>
-                    <td className="p-3">
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          s.is_deleted ? 'badge-inactive' : 'badge-active'
-                        }`}
-                      >
-                        {s.is_deleted ? 'Inactive' : 'Active'}
-                      </span>
-                    </td>
-
-                    {/* Admin / Superadmin Audit Stamp Column */}
+                    {/* Admin / Superadmin Status & Audit Stamp Columns */}
                     {isAdmin && (
-                      <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={s.stamp || ''}>
-                        {s.stamp || '-'}
-                      </td>
+                      <>
+                        <td className="p-3">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                              s.is_deleted ? 'badge-inactive' : 'badge-active'
+                            }`}
+                          >
+                            {s.is_deleted ? 'Inactive' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[200px] truncate" title={s.stamp || ''}>
+                          {s.stamp || '-'}
+                        </td>
+                      </>
                     )}
 
                     {/* Action Icon Buttons with Tooltips */}
@@ -588,14 +605,14 @@ export default function OrdersManager({
                         </button>
                       )}
 
-                      {/* Void / Delete Order Modal */}
+                      {/* Deactivate Order Modal */}
                       {canDelSale && !isVoided && (
                         <button
                           type="button"
                           onClick={() => setDeleteConfirmSale(s)}
                           className="p-1.5 text-maroon hover:text-red-800 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
-                          title="Void Sales Order"
-                          aria-label="Void Order"
+                          title="Deactivate Sales Order"
+                          aria-label="Deactivate Order"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -607,7 +624,7 @@ export default function OrdersManager({
                           type="button"
                           onClick={() => handleRestoreSale(s.transno)}
                           className="p-1.5 text-banana-gold hover:text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded transition"
-                          title="Restore Voided Order"
+                          title="Restore Inactive Order"
                           aria-label="Restore Order"
                         >
                           <RotateCcw className="w-4 h-4" />
@@ -759,7 +776,7 @@ export default function OrdersManager({
         </div>
       )}
 
-      {/* MODAL 3: Dedicated Void Confirmation Modal */}
+      {/* MODAL 3: Dedicated Deactivate Confirmation Modal */}
       {deleteConfirmSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-md p-6 space-y-4">
@@ -769,10 +786,10 @@ export default function OrdersManager({
 
             <div className="text-center space-y-1">
               <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
-                Confirm Sales Order Void
+                Confirm Sales Order Deactivation
               </h2>
               <p className="text-xs text-muted-text dark:text-dark-muted">
-                Are you sure you want to void order{' '}
+                Are you sure you want to deactivate order{' '}
                 <strong className="font-mono text-charcoal-text dark:text-dark-text">
                   {deleteConfirmSale.transno}
                 </strong>{' '}
@@ -797,7 +814,7 @@ export default function OrdersManager({
                 onClick={handleConfirmDelete}
                 className="px-4 py-2 bg-maroon hover:bg-red-800 text-white rounded-lg text-xs font-bold shadow-sm"
               >
-                Yes, Void Order
+                Yes, Deactivate Order
               </button>
             </div>
           </div>
@@ -1083,6 +1100,20 @@ export default function OrdersManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="sales"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )
