@@ -11,6 +11,9 @@ import {
   restoreProductAction,
   getProductPriceHistoryAction,
   addPriceAction,
+  updatePriceAction,
+  deletePriceAction,
+  restorePriceAction,
 } from '@/lib/actions/prod.actions'
 import {
   Package,
@@ -25,6 +28,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Calendar,
+  Check,
 } from 'lucide-react'
 import { SortChevron } from '@/components/SortChevron'
 import ModalErrorBanner from '@/components/ModalErrorBanner'
@@ -68,6 +72,8 @@ export default function CatalogManager({
   const canEdit = isAdmin || rights.includes('PROD_EDIT')
   const canDel = isAdmin || rights.includes('PROD_DEL')
   const canAddPrice = isAdmin || rights.includes('PRICE_ADD')
+  const canEditPrice = isAdmin || rights.includes('PRICE_EDIT')
+  const canDelPrice = isAdmin || rights.includes('PRICE_DEL')
 
   const [products, setProducts] = useState(initialProducts)
   useEffect(() => {
@@ -88,6 +94,10 @@ export default function CatalogManager({
   const [pricingModalProduct, setPricingModalProduct] = useState<ProductRowWithPrice | null>(null)
   const [pricingHistory, setPricingHistory] = useState<any[]>([])
   const [pricingLoading, setPricingLoading] = useState(false)
+  const [priceStatusFilter, setPriceStatusFilter] = useState<'Active' | 'Inactive' | 'All'>('Active')
+  const [isAddPriceOpen, setIsAddPriceOpen] = useState(false)
+  const [editingPriceEffDate, setEditingPriceEffDate] = useState<string | null>(null)
+  const [editPriceVal, setEditPriceVal] = useState('')
   const [newPriceForm, setNewPriceForm] = useState({
     effDate: new Date().toISOString().split('T')[0],
     unitPrice: '',
@@ -303,6 +313,9 @@ export default function CatalogManager({
     setPricingModalProduct(p)
     setPricingLoading(true)
     setPriceFeedback(null)
+    setPriceStatusFilter(isAdmin ? 'All' : 'Active')
+    setIsAddPriceOpen(false)
+    setEditingPriceEffDate(null)
     const res = await getProductPriceHistoryAction(p.prodcode)
     setPricingLoading(false)
     if (res.success && res.prices) {
@@ -310,6 +323,11 @@ export default function CatalogManager({
     } else {
       setPricingHistory([])
     }
+  }
+
+  async function refreshModalPrices(prodCode: string) {
+    const ref = await getProductPriceHistoryAction(prodCode)
+    if (ref.success && ref.prices) setPricingHistory(ref.prices)
   }
 
   async function handleAddPrice(e: React.FormEvent) {
@@ -330,17 +348,71 @@ export default function CatalogManager({
     })
 
     if (res.success) {
-      setPriceFeedback('Effective price successfully recorded.')
+      setFeedback({ type: 'ok', text: 'Effective price recorded.' })
+      setIsAddPriceOpen(false)
       setNewPriceForm({
         effDate: new Date().toISOString().split('T')[0],
         unitPrice: '',
       })
-      // Refresh modal price history
-      const ref = await getProductPriceHistoryAction(pricingModalProduct.prodcode)
-      if (ref.success && ref.prices) setPricingHistory(ref.prices)
+      await refreshModalPrices(pricingModalProduct.prodcode)
       router.refresh()
     } else {
       setPriceFeedback(`Error: ${res.error || 'Failed to add price'}`)
+    }
+  }
+
+  async function handleUpdateModalPrice(effDate: string) {
+    if (!pricingModalProduct) return
+    setPriceFeedback(null)
+    const numPrice = parseFloat(editPriceVal)
+    if (isNaN(numPrice) || numPrice <= 0) {
+      setPriceFeedback('Error: Unit price must be a positive decimal number.')
+      return
+    }
+    const res = await updatePriceAction({
+      prodCode: pricingModalProduct.prodcode,
+      effDate,
+      unitPrice: numPrice,
+    })
+    if (res.success) {
+      setEditingPriceEffDate(null)
+      setFeedback({ type: 'ok', text: res.message ?? 'Price updated.' })
+      await refreshModalPrices(pricingModalProduct.prodcode)
+      router.refresh()
+    } else {
+      setPriceFeedback(`Error: ${res.error || 'Failed to update price'}`)
+    }
+  }
+
+  async function handleDeleteModalPrice(effDate: string) {
+    if (!pricingModalProduct) return
+    setPriceFeedback(null)
+    const res = await deletePriceAction({
+      prodCode: pricingModalProduct.prodcode,
+      effDate,
+    })
+    if (res.success) {
+      setFeedback({ type: 'ok', text: res.message ?? 'Price entry deactivated.' })
+      await refreshModalPrices(pricingModalProduct.prodcode)
+      router.refresh()
+    } else {
+      setPriceFeedback(`Error: ${res.error || 'Failed to deactivate price'}`)
+    }
+  }
+
+  async function handleRestoreModalPrice(effDate: string) {
+    if (!pricingModalProduct) return
+    setPriceFeedback(null)
+    const res = await restorePriceAction({
+      prodCode: pricingModalProduct.prodcode,
+      effDate,
+    })
+    if (res.success) {
+      setFeedback({ type: 'ok', text: res.message ?? 'Price entry restored.' })
+      await refreshModalPrices(pricingModalProduct.prodcode)
+      router.refresh()
+    } else {
+      setPriceFeedback(`Error: ${res.error || 'Failed to restore price'}`)
     }
   }
 
@@ -867,14 +939,16 @@ export default function CatalogManager({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-text/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-dark-surface border border-gray-200 dark:border-dark-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
             <div className="p-4 sm:p-5 border-b border-gray-200 dark:border-dark-border flex items-center justify-between bg-[#FAF7F0] dark:bg-dark-bg">
-              <div className="flex items-center gap-2">
-                <Tag className="w-5 h-5 text-primary-green" />
-                <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
-                  Price History: {pricingModalProduct.description}
-                </h2>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-gray-200 dark:bg-dark-border font-bold">
-                  {pricingModalProduct.prodcode}
-                </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <Tag className="w-5 h-5 text-primary-green" />
+                  <h2 className="text-base font-bold text-charcoal-text dark:text-dark-text">
+                    Price History — {pricingModalProduct.prodcode}
+                  </h2>
+                </div>
+                <p className="text-xs text-muted-text dark:text-dark-muted mt-0.5">
+                  {pricingModalProduct.description} · Unit: <span className="font-mono">{pricingModalProduct.unit}</span>
+                </p>
               </div>
               <button
                 type="button"
@@ -885,57 +959,65 @@ export default function CatalogManager({
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
               {priceFeedback && (
                 <div
                   className={`p-3 rounded text-xs border ${
                     priceFeedback.startsWith('Error')
-                      ? 'bg-red-50 border-maroon text-maroon'
-                      : 'bg-emerald-50 border-leaf-green text-primary-green'
+                      ? 'bg-red-50 dark:bg-red-950/30 border-maroon text-maroon dark:text-red-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/30 border-leaf-green text-primary-green dark:text-leaf-green'
                   }`}
                 >
                   {priceFeedback}
                 </div>
               )}
 
-              {/* Current Active Price Highlight Card */}
-              {(() => {
-                const currentActive = pricingHistory.find((ph) => ph.isCurrentActive)
-                return currentActive ? (
-                  <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-leaf-green/40 rounded-xl flex items-center justify-between shadow-xs">
-                    <div>
-                      <span className="text-[11px] font-bold text-primary-green dark:text-leaf-green uppercase tracking-wider block">
-                        ★ Current Active Price (In Force)
-                      </span>
-                      <div className="text-xl font-mono font-extrabold text-primary-green dark:text-leaf-green mt-0.5">
-                        ${Number(currentActive.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                      </div>
-                      <span className="text-[11px] text-muted-text dark:text-dark-muted">
-                        Effective Date: <strong>{currentActive.effdate}</strong>
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-leaf-green text-white shadow-xs">
-                        Active In Force
-                      </span>
-                    </div>
+              {/* Toolbar: Admin Status Tabs + Add Price Button */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {isAdmin ? (
+                  <div className="inline-flex rounded-lg border border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg p-0.5 text-xs">
+                    {(['Active', 'Inactive', 'All'] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setPriceStatusFilter(tab)}
+                        className={`px-3 py-1 rounded-md font-semibold transition ${
+                          priceStatusFilter === tab
+                            ? 'bg-white dark:bg-dark-surface text-primary-green dark:text-leaf-green shadow-xs'
+                            : 'text-muted-text hover:text-charcoal-text dark:hover:text-dark-text'
+                        }`}
+                      >
+                        {tab}
+                      </button>
+                    ))}
                   </div>
                 ) : (
-                  <div className="p-3.5 bg-amber-50 dark:bg-amber-950/30 border border-banana-gold rounded-xl text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>No active price currently in force for this product. Use the form below to set the initial price.</span>
-                  </div>
-                )
-              })()}
+                  <div />
+                )}
 
-              {/* Add New Effective Price Form */}
-              {canAddPrice && (
+                {canAddPrice && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddPriceOpen((prev) => !prev)
+                      setPriceFeedback(null)
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded-lg text-xs font-bold shadow-xs transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Price</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Collapsible Add Price Form */}
+              {isAddPriceOpen && canAddPrice && (
                 <form
                   onSubmit={handleAddPrice}
-                  className="p-3.5 border border-gray-200 dark:border-dark-border rounded-lg bg-gray-50/70 dark:bg-dark-bg space-y-2 text-xs"
+                  className="p-3.5 border border-gray-200 dark:border-dark-border rounded-lg bg-gray-50/70 dark:bg-dark-bg space-y-2.5 text-xs"
                 >
-                  <span className="font-bold text-primary-green block">
-                    Attach New Effective Price (Update Rate)
+                  <span className="font-bold text-primary-green dark:text-leaf-green block">
+                    Attach New Effective Price
                   </span>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
@@ -955,6 +1037,7 @@ export default function CatalogManager({
                       <input
                         type="number"
                         step="0.01"
+                        min="0.01"
                         placeholder="0.00"
                         value={newPriceForm.unitPrice}
                         onChange={(e) =>
@@ -964,76 +1047,191 @@ export default function CatalogManager({
                         required
                       />
                     </div>
-                    <div className="flex items-end">
-                      <button
-                        type="submit"
-                        className="w-full py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded font-bold transition shadow-sm"
-                      >
-                        Set Price
-                      </button>
+                    <div className="flex items-end gap-2">
+                      {(() => {
+                        const isDupPrice =
+                          Boolean(newPriceForm.effDate) &&
+                          pricingHistory.some((ph) => ph.effdate === newPriceForm.effDate)
+                        return (
+                          <button
+                            type="submit"
+                            disabled={isDupPrice}
+                            className="w-full py-1.5 bg-primary-green hover:bg-primary-hover text-white rounded font-bold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Set Price
+                          </button>
+                        )
+                      })()}
                     </div>
                   </div>
+                  {Boolean(newPriceForm.effDate) &&
+                    pricingHistory.some((ph) => ph.effdate === newPriceForm.effDate) && (
+                      <p className="text-[11px] font-semibold text-maroon dark:text-red-300">
+                        A price entry already exists for {newPriceForm.effDate}.
+                      </p>
+                    )}
                 </form>
               )}
 
-              {/* Historical Price List */}
-              <div className="space-y-2">
-                <span className="text-xs font-bold text-charcoal-text dark:text-dark-text block">
-                  Historical Audit Trail (Append-Only)
-                </span>
-                {pricingLoading ? (
-                  <div className="p-4 text-center text-xs text-muted-text">Loading price entries...</div>
-                ) : pricingHistory.length === 0 ? (
-                  <div className="p-4 text-center text-xs text-muted-text">
-                    No price records found for this product.
-                  </div>
-                ) : (
-                  <div className="border rounded-lg overflow-hidden divide-y divide-gray-200 dark:divide-dark-border">
-                    {pricingHistory.map((ph, idx) => (
-                      <div
-                        key={idx}
-                        className={`p-3 text-xs flex items-center justify-between ${
-                          ph.isCurrentActive
-                            ? 'bg-emerald-50/50 dark:bg-emerald-950/25 border-l-4 border-l-primary-green'
-                            : ph.is_deleted
-                            ? 'bg-red-50/40 text-gray-400'
-                            : 'bg-white dark:bg-dark-surface'
-                        }`}
-                      >
-                        <div className="space-y-0.5">
-                          <div className="font-mono font-bold text-sm text-primary-green dark:text-leaf-green">
-                            ${Number(ph.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                          </div>
-                          <div className="text-[11px] text-muted-text flex items-center gap-2">
-                            <span>Effective: <strong>{ph.effdate}</strong></span>
-                            {ph.stamp && <span>• Stamp: {ph.stamp}</span>}
-                          </div>
-                        </div>
+              {/* Price History CRUD Table */}
+              {(() => {
+                const visiblePrices = pricingHistory.filter((ph) => {
+                  if (!isAdmin) return !ph.is_deleted
+                  if (priceStatusFilter === 'Active') return !ph.is_deleted
+                  if (priceStatusFilter === 'Inactive') return Boolean(ph.is_deleted)
+                  return true
+                })
 
-                        <div className="flex items-center gap-1.5">
-                          {ph.isCurrentActive ? (
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-primary-green dark:text-leaf-green border border-leaf-green/40 shadow-xs">
-                              ★ Current Active
-                            </span>
-                          ) : ph.isFutureScheduled ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300/40">
-                              ⏳ Future Scheduled
-                            </span>
-                          ) : ph.is_deleted ? (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-950/50 text-maroon dark:text-rose-300">
-                              Inactive (Void)
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text dark:text-dark-muted">
-                              Past Rate
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                if (pricingLoading) {
+                  return <div className="p-6 text-center text-xs text-muted-text">Loading price entries...</div>
+                }
+
+                return (
+                  <div className="border border-gray-200 dark:border-dark-border rounded-lg overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#FAF7F0] dark:bg-dark-bg border-b border-gray-200 dark:border-dark-border text-muted-text dark:text-dark-muted uppercase text-[11px] font-semibold">
+                        <tr>
+                          <th className="p-3">Effective Date</th>
+                          <th className="p-3">Unit Price</th>
+                          {isAdmin && <th className="p-3">Status</th>}
+                          {isAdmin && <th className="p-3">Stamp</th>}
+                          <th className="p-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-200 dark:divide-dark-border">
+                        {visiblePrices.length === 0 ? (
+                          <tr>
+                            <td colSpan={isAdmin ? 5 : 3} className="p-6 text-center text-muted-text">
+                              No price records found.
+                            </td>
+                          </tr>
+                        ) : (
+                          visiblePrices.map((ph) => {
+                            const isEditing = editingPriceEffDate === ph.effdate
+                            return (
+                              <tr
+                                key={ph.effdate}
+                                className={`transition ${
+                                  ph.isCurrentActive
+                                    ? 'bg-emerald-50/50 dark:bg-emerald-950/20'
+                                    : ph.is_deleted
+                                    ? 'bg-rose-50/40 dark:bg-rose-950/10 text-muted-text'
+                                    : 'hover:bg-gray-50/70 dark:hover:bg-dark-border/40'
+                                }`}
+                              >
+                                <td className="p-3 font-mono font-medium whitespace-nowrap">
+                                  {ph.effdate}
+                                  {ph.isCurrentActive && (
+                                    <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-primary-green dark:bg-emerald-950 dark:text-leaf-green">
+                                      Current
+                                    </span>
+                                  )}
+                                  {ph.isFutureScheduled && (
+                                    <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                      Scheduled
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="p-3 font-mono font-bold text-primary-green dark:text-leaf-green">
+                                  {isEditing ? (
+                                    <input
+                                      type="number"
+                                      step="0.01"
+                                      min="0.01"
+                                      value={editPriceVal}
+                                      onChange={(e) => setEditPriceVal(e.target.value)}
+                                      className="p-1 border rounded w-24 bg-white dark:bg-dark-bg text-xs"
+                                    />
+                                  ) : (
+                                    `$${Number(ph.unitprice).toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                                  )}
+                                </td>
+                                {isAdmin && (
+                                  <td className="p-3 whitespace-nowrap">
+                                    <span
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                                        ph.is_deleted ? 'badge-inactive' : 'badge-active'
+                                      }`}
+                                    >
+                                      {ph.is_deleted ? 'Inactive' : 'Active'}
+                                    </span>
+                                  </td>
+                                )}
+                                {isAdmin && (
+                                  <td
+                                    className="p-3 font-mono text-[11px] text-muted-text dark:text-dark-muted max-w-[180px] truncate"
+                                    title={ph.stamp || ''}
+                                  >
+                                    {ph.stamp || '-'}
+                                  </td>
+                                )}
+                                <td className="p-3 text-right space-x-1 whitespace-nowrap">
+                                  {isEditing ? (
+                                    <div className="inline-flex items-center gap-1">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleUpdateModalPrice(ph.effdate)}
+                                        className="p-1.5 rounded bg-primary-green hover:bg-primary-hover text-white transition"
+                                        title="Save price"
+                                      >
+                                        <Check className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingPriceEffDate(null)}
+                                        className="p-1.5 rounded bg-gray-200 dark:bg-dark-border hover:bg-gray-300 text-charcoal-text dark:text-dark-text transition"
+                                        title="Cancel"
+                                      >
+                                        <X className="w-3.5 h-3.5" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <div className="inline-flex items-center gap-1">
+                                      {canEditPrice && !ph.is_deleted && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingPriceEffDate(ph.effdate)
+                                            setEditPriceVal(String(ph.unitprice))
+                                          }}
+                                          className="p-1.5 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-leaf-green hover:text-primary-green transition"
+                                          title="Edit price"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                      {canDelPrice && !ph.is_deleted && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleDeleteModalPrice(ph.effdate)}
+                                          className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-maroon hover:text-red-700 transition"
+                                          title="Deactivate price"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                      {isAdmin && ph.is_deleted && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRestoreModalPrice(ph.effdate)}
+                                          className="p-1.5 rounded hover:bg-amber-50 dark:hover:bg-amber-950/40 text-banana-gold hover:text-amber-600 transition"
+                                          title="Restore price"
+                                        >
+                                          <RotateCcw className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </td>
+                              </tr>
+                            )
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
-                )}
-              </div>
+                )
+              })()}
             </div>
 
             <div className="p-4 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-dark-bg flex justify-end">
