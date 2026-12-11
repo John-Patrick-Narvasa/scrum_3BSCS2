@@ -288,19 +288,11 @@ export async function softDeleteSale(transNo: string) {
     )
   }
 
-  // Soft-delete detail lines first, then header
-  const { error: lineErr } = await supabase
-    .from('salesdetail')
-    .update({ is_deleted: true })
-    .eq('transno', transNo)
-    .eq('is_deleted', false)
-
-  if (lineErr) throw new Error(lineErr.message)
-
-  const { error } = await supabase
-    .from('sales')
-    .update({ is_deleted: true })
-    .eq('transno', transNo)
+  // Soft-delete detail lines first, then header via SECURITY DEFINER RPC
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'sales',
+    p_key1: transNo,
+  })
 
   if (error) throw new Error(error.message)
   return { transno: transNo, is_deleted: true }

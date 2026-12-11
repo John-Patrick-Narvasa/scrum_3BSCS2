@@ -242,10 +242,10 @@ export async function softDeleteProduct(prodCode: string) {
     )
   }
 
-  const { error } = await supabase
-    .from('product')
-    .update({ is_deleted: true })
-    .eq('prodcode', prodCode)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'product',
+    p_key1: prodCode,
+  })
 
   if (error) throw new Error(error.message)
   return { prodcode: prodCode, is_deleted: true }
