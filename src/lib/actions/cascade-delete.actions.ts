@@ -190,161 +190,31 @@ export async function cascadeSoftDeleteAction(input: {
     await requireRight(PARENT_RIGHT[entityType])
     const supabase = await createClient()
 
+    const { error } = await (supabase as any).rpc('cascade_soft_delete', {
+      p_entity: entityType,
+      p_key: id,
+    })
+    if (error) throw new Error(error.message)
+
     if (entityType === 'customer') {
-      const { data: salesRows } = await supabase
-        .from('sales')
-        .select('transno')
-        .eq('custno', id)
-        .eq('is_deleted', false)
-      const transNos = (salesRows ?? []).map((s) => s.transno)
-      if (transNos.length > 0) {
-        const { error: payErr } = await supabase
-          .from('payment')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (payErr) throw new Error(payErr.message)
-
-        const { error: lineErr } = await supabase
-          .from('salesdetail')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (lineErr) throw new Error(lineErr.message)
-
-        const { error: saleErr } = await supabase
-          .from('sales')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (saleErr) throw new Error(saleErr.message)
-      }
-      const { error } = await supabase
-        .from('customer')
-        .update({ is_deleted: true })
-        .eq('custno', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/customer')
       revalidatePath('/dashboard/sales/orders')
       revalidatePath('/dashboard/sales/payments')
     } else if (entityType === 'product') {
-      const { error: priceErr } = await supabase
-        .from('pricehist')
-        .update({ is_deleted: true })
-        .eq('prodcode', id)
-        .eq('is_deleted', false)
-      if (priceErr) throw new Error(priceErr.message)
-
-      const { error: lineErr } = await supabase
-        .from('salesdetail')
-        .update({ is_deleted: true })
-        .eq('prodcode', id)
-        .eq('is_deleted', false)
-      if (lineErr) throw new Error(lineErr.message)
-
-      const { error } = await supabase
-        .from('product')
-        .update({ is_deleted: true })
-        .eq('prodcode', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/product/catalog')
       revalidatePath('/dashboard/product/pricing')
       revalidatePath('/dashboard/sales/orders')
     } else if (entityType === 'sales') {
-      const { error: payErr } = await supabase
-        .from('payment')
-        .update({ is_deleted: true })
-        .eq('transno', id)
-        .eq('is_deleted', false)
-      if (payErr) throw new Error(payErr.message)
-
-      const { error: lineErr } = await supabase
-        .from('salesdetail')
-        .update({ is_deleted: true })
-        .eq('transno', id)
-        .eq('is_deleted', false)
-      if (lineErr) throw new Error(lineErr.message)
-
-      const { error } = await supabase
-        .from('sales')
-        .update({ is_deleted: true })
-        .eq('transno', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/sales/orders')
       revalidatePath('/dashboard/sales/payments')
     } else if (entityType === 'employee') {
-      const { error: jhErr } = await supabase
-        .from('jobhistory')
-        .update({ is_deleted: true })
-        .eq('empno', id)
-        .eq('is_deleted', false)
-      if (jhErr) throw new Error(jhErr.message)
-
-      const { data: salesRows } = await supabase
-        .from('sales')
-        .select('transno')
-        .eq('empno', id)
-        .eq('is_deleted', false)
-      const transNos = (salesRows ?? []).map((s) => s.transno)
-      if (transNos.length > 0) {
-        const { error: payErr } = await supabase
-          .from('payment')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (payErr) throw new Error(payErr.message)
-
-        const { error: lineErr } = await supabase
-          .from('salesdetail')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (lineErr) throw new Error(lineErr.message)
-
-        const { error: saleErr } = await supabase
-          .from('sales')
-          .update({ is_deleted: true })
-          .in('transno', transNos)
-          .eq('is_deleted', false)
-        if (saleErr) throw new Error(saleErr.message)
-      }
-
-      const { error } = await supabase
-        .from('employee')
-        .update({ is_deleted: true })
-        .eq('empno', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/hr/employees')
       revalidatePath('/dashboard/hr/history')
       revalidatePath('/dashboard/sales/orders')
     } else if (entityType === 'department') {
-      const { error: jhErr } = await supabase
-        .from('jobhistory')
-        .update({ is_deleted: true })
-        .eq('deptcode', id)
-        .eq('is_deleted', false)
-      if (jhErr) throw new Error(jhErr.message)
-
-      const { error } = await supabase
-        .from('department')
-        .update({ is_deleted: true })
-        .eq('deptcode', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/hr/departments')
       revalidatePath('/dashboard/hr/history')
     } else if (entityType === 'job') {
-      const { error: jhErr } = await supabase
-        .from('jobhistory')
-        .update({ is_deleted: true })
-        .eq('jobcode', id)
-        .eq('is_deleted', false)
-      if (jhErr) throw new Error(jhErr.message)
-
-      const { error } = await supabase
-        .from('job')
-        .update({ is_deleted: true })
-        .eq('jobcode', id)
-      if (error) throw new Error(error.message)
       revalidatePath('/dashboard/hr/jobs')
       revalidatePath('/dashboard/hr/history')
     }
