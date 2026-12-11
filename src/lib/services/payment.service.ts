@@ -179,10 +179,10 @@ export async function updatePayment(input: UpdatePaymentInput) {
 export async function softDeletePayment(orNo: string) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('payment')
-    .update({ is_deleted: true })
-    .eq('orno', orNo)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'payment',
+    p_key1: orNo,
+  })
 
   if (error) throw new Error(error.message)
   return { orno: orNo, is_deleted: true }

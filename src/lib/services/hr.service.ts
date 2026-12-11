@@ -81,10 +81,10 @@ export async function updateDepartment(input: UpdateDepartmentInput) {
 export async function softDeleteDepartment(deptCode: string) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('department')
-    .update({ is_deleted: true })
-    .eq('deptcode', deptCode)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'department',
+    p_key1: deptCode,
+  })
 
   if (error) throw new Error(error.message)
   return { deptcode: deptCode, is_deleted: true }
@@ -159,10 +159,10 @@ export async function updateJob(input: UpdateJobInput) {
 export async function softDeleteJob(jobCode: string) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('job')
-    .update({ is_deleted: true })
-    .eq('jobcode', jobCode)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'job',
+    p_key1: jobCode,
+  })
 
   if (error) throw new Error(error.message)
   return { jobcode: jobCode, is_deleted: true }
@@ -355,10 +355,10 @@ export async function updateEmployee(input: UpdateEmployeeInput) {
 export async function softDeleteEmployee(empNo: string) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('employee')
-    .update({ is_deleted: true })
-    .eq('empno', empNo)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'employee',
+    p_key1: empNo,
+  })
 
   if (error) throw new Error(error.message)
   return { empno: empNo, is_deleted: true }
@@ -518,12 +518,12 @@ export async function updateJobHistory(input: UpdateJobHistoryInput) {
 export async function softDeleteJobHistory(key: JobHistoryKeyInput) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('jobhistory')
-    .update({ is_deleted: true })
-    .eq('empno', key.empNo)
-    .eq('jobcode', key.jobCode)
-    .eq('effdate', key.effDate)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'jobhistory',
+    p_key1: key.empNo,
+    p_key2: key.jobCode,
+    p_key3: key.effDate,
+  })
 
   if (error) throw new Error(error.message)
   return { ...key, is_deleted: true }

@@ -141,10 +141,10 @@ export async function updateCustomer(input: UpdateCustomerInput) {
 export async function softDeleteCustomer(custNo: string) {
   const supabase = await createClient()
 
-  const { error } = await supabase
-    .from('customer')
-    .update({ is_deleted: true })
-    .eq('custno', custNo)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'customer',
+    p_key1: custNo,
+  })
 
   if (error) throw new Error(error.message)
   return { custno: custNo, is_deleted: true }

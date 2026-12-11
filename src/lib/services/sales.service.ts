@@ -287,19 +287,11 @@ export async function softDeleteSale(transNo: string) {
     )
   }
 
-  // Soft-delete detail lines first, then header
-  const { error: lineErr } = await supabase
-    .from('salesdetail')
-    .update({ is_deleted: true })
-    .eq('transno', transNo)
-    .eq('is_deleted', false)
-
-  if (lineErr) throw new Error(lineErr.message)
-
-  const { error } = await supabase
-    .from('sales')
-    .update({ is_deleted: true })
-    .eq('transno', transNo)
+  // Soft-delete detail lines first, then header via SECURITY DEFINER RPC
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'sales',
+    p_key1: transNo,
+  })
 
   if (error) throw new Error(error.message)
   return { transno: transNo, is_deleted: true }
@@ -408,16 +400,15 @@ export async function updateSaleLine(input: UpdateSaleLineInput) {
   return { success: true }
 }
 
-// softDeleteSaleLine() - RPC delete_sale_line wrapper (soft-deletes line, verifies total >= sum of active payments)
+// softDeleteSaleLine() - soft-delete detail line item via SECURITY DEFINER RPC
 export async function softDeleteSaleLine(key: SaleLineKeyInput) {
   const supabase = await createClient()
 
-  // Invokes delete_sale_line RPC from 008_rpc.sql (verifies remaining sale total >= active payments)
-  const { error } = await supabase
-    .from('salesdetail')
-    .update({ is_deleted: true }) // <-- FIXED: replaced non-existent delete_sale_line RPC
-    .eq('transno', key.transNo)
-    .eq('prodcode', key.prodCode)
+  const { error } = await supabase.rpc('soft_delete_record', {
+    p_entity: 'salesdetail',
+    p_key1: key.transNo,
+    p_key2: key.prodCode,
+  })
 
   if (error) throw new Error(error.message)
   return { success: true }
