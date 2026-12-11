@@ -278,6 +278,12 @@ export default function OrdersManager({
     setLoadingLines(false)
     if (res.success && res.data) {
       setOrderLines(res.data)
+      const activeCodes = new Set(res.data.filter((l: any) => !l.is_deleted).map((l: any) => l.prodcode))
+      const firstAvailable = lookups.products.find((p) => !activeCodes.has(p.prodcode))
+      setNewLine((prev) => ({
+        ...prev,
+        prodCode: firstAvailable?.prodcode ?? '',
+      }))
     } else {
       setLineFeedback({ type: 'err', text: res.error || 'Could not load line items' })
     }
@@ -1052,17 +1058,21 @@ export default function OrdersManager({
                                       <Pencil className="w-3.5 h-3.5" />
                                     </button>
                                   )}
-                                  {canDelLine && !line.is_deleted && !inspectedOrder.is_deleted && sortedLines.filter((l) => !l.is_deleted).length > 1 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteLine(line.prodcode)}
-                                      className="p-1.5 text-maroon hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition"
-                                      title="Remove Line"
-                                      aria-label="Remove Line"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
+                                  {canDelLine && !line.is_deleted && !inspectedOrder.is_deleted && (() => {
+                                    const canRemove = sortedLines.filter((l) => !l.is_deleted).length > 1
+                                    return (
+                                      <button
+                                        type="button"
+                                        disabled={!canRemove}
+                                        onClick={() => canRemove && handleDeleteLine(line.prodcode)}
+                                        className="p-1.5 text-maroon hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition disabled:opacity-35 disabled:cursor-not-allowed"
+                                        title={canRemove ? 'Remove Line' : 'Cannot remove the last active line item; void the order instead'}
+                                        aria-label="Remove Line"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )
+                                  })()}
                                   {isAdmin && line.is_deleted && (
                                     <button
                                       type="button"

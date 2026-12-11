@@ -139,11 +139,18 @@ describe('Subsystem 2: Customer Validation Schemas', () => {
 })
 
 describe('Subsystem 3: HR Validation Schemas', () => {
-  it('normalizes department and job codes to uppercase', () => {
-    const dept = createDepartmentSchema.parse({ deptCode: 'it-01', deptName: 'Information Tech' })
-    const job = createJobSchema.parse({ jobCode: 'dev-sr', jobDesc: 'Senior Developer' })
-    expect(dept.deptCode).toBe('IT-01')
-    expect(job.jobCode).toBe('DEV-SR')
+  it('normalizes department and job codes to uppercase and enforces DB column limits', () => {
+    const dept = createDepartmentSchema.parse({ deptCode: 'it', deptName: 'Information Tech' })
+    const job = createJobSchema.parse({ jobCode: 'dev', jobDesc: 'Software Developer' })
+    expect(dept.deptCode).toBe('IT')
+    expect(job.jobCode).toBe('DEV')
+
+    expect(() =>
+      createDepartmentSchema.parse({ deptCode: 'IT-01', deptName: 'Information Tech' })
+    ).toThrow()
+    expect(() =>
+      createJobSchema.parse({ jobCode: 'DEV-SR', jobDesc: 'Senior Software Developer' })
+    ).toThrow()
   })
 
   it('converts blank optional sepDate to null and rejects sepDate < hireDate', () => {

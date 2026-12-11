@@ -731,21 +731,23 @@ export default function EmployeeManager({
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">First Name</label>
+                  <label className="block font-semibold mb-1">First Name (max 15)</label>
                   <input
                     placeholder="First Name"
                     value={newEmp.firstName}
                     onChange={(e) => setNewEmp({ ...newEmp, firstName: e.target.value })}
+                    maxLength={15}
                     className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Last Name</label>
+                  <label className="block font-semibold mb-1">Last Name (max 15)</label>
                   <input
                     placeholder="Last Name"
                     value={newEmp.lastName}
                     onChange={(e) => setNewEmp({ ...newEmp, lastName: e.target.value })}
+                    maxLength={15}
                     className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
                     required
                   />
@@ -860,19 +862,21 @@ export default function EmployeeManager({
             <form onSubmit={handleUpdate} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">First Name</label>
+                  <label className="block font-semibold mb-1">First Name (max 15)</label>
                   <input
                     value={editForm.firstName}
                     onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
+                    maxLength={15}
                     className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Last Name</label>
+                  <label className="block font-semibold mb-1">Last Name (max 15)</label>
                   <input
                     value={editForm.lastName}
                     onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
+                    maxLength={15}
                     className="w-full p-2 border rounded-lg bg-gray-50 dark:bg-dark-bg"
                     required
                   />

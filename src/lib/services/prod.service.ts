@@ -2,6 +2,7 @@
 // PRODUCT SERVICE
 // ==========================================
 import { createClient } from '@/lib/supabase/server'
+import { trySoftDeleteRpc } from '@/lib/services/soft-delete.helper'
 import {
   ProdQueryInput,
   PriceHistoryQueryInput,
@@ -393,17 +394,26 @@ export async function updateProductPrice(input: UpdatePriceInput) {
   return data
 }
 
-// softDeleteProductPrice() - soft-delete price history row
+// softDeleteProductPrice() - soft-delete price history row via soft_delete_record RPC
 export async function softDeleteProductPrice(key: PriceHistoryKeyInput) {
   const supabase = await createClient()
 
-  const { error } = await supabase.rpc('soft_delete_record', {
+  const { handled } = await trySoftDeleteRpc(supabase, {
     p_entity: 'pricehist',
     p_key1: key.effDate,
     p_key2: key.prodCode,
   })
 
-  if (error) throw new Error(error.message)
+  if (!handled) {
+    const { error } = await supabase
+      .from('pricehist')
+      .update({ is_deleted: true })
+      .eq('prodcode', key.prodCode)
+      .eq('effdate', key.effDate)
+
+    if (error) throw new Error(error.message)
+  }
+
   return { ...key, is_deleted: true }
 }
 
