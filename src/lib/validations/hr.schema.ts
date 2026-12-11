@@ -15,19 +15,19 @@ export const hrListQuerySchema = z.object({
 })
 
 // DEPARTMENT SCHEMA
-// Create Department Schema (deptCode, deptName)
+// Create Department Schema (deptCode, deptName) - mirrors 001_schema.sql VARCHAR(3)/VARCHAR(20)
 export const createDepartmentSchema = z.object({
   deptCode: z
     .string()
     .trim()
     .toUpperCase()
     .min(2, 'Department code must be at least 2 characters')
-    .max(10, 'Department code must not exceed 10 characters'),
+    .max(3, 'Department code must not exceed 3 characters'),
   deptName: z
     .string()
     .trim()
     .min(2, 'Department name must be at least 2 characters')
-    .max(100, 'Department name must not exceed 100 characters'),
+    .max(20, 'Department name must not exceed 20 characters'),
 })
 
 // Update Department Schema (deptCode, deptName)
@@ -37,7 +37,7 @@ export const updateDepartmentSchema = z.object({
     .string()
     .trim()
     .min(2, 'Department name must be at least 2 characters')
-    .max(100, 'Department name must not exceed 100 characters'),
+    .max(20, 'Department name must not exceed 20 characters'),
 })
 
 export const departmentCodeSchema = z.object({
@@ -49,19 +49,19 @@ export const departmentCodeSchema = z.object({
 
 
 // JOB TITLE SCHEMA
-// Create Job Schema (jobCode, jobDesc)
+// Create Job Schema (jobCode, jobDesc) - mirrors 001_schema.sql VARCHAR(4)/VARCHAR(20)
 export const createJobSchema = z.object({
   jobCode: z
     .string()
     .trim()
     .toUpperCase()
     .min(2, 'Job code must be at least 2 characters')
-    .max(10, 'Job code must not exceed 10 characters'),
+    .max(4, 'Job code must not exceed 4 characters'),
   jobDesc: z
     .string()
     .trim()
     .min(2, 'Job description must be at least 2 characters')
-    .max(100, 'Job description must not exceed 100 characters'),
+    .max(20, 'Job description must not exceed 20 characters'),
 })
 
 // Update Job Schema (jobCode, jobDesc)
@@ -71,7 +71,7 @@ export const updateJobSchema = z.object({
     .string()
     .trim()
     .min(2, 'Job description must be at least 2 characters')
-    .max(100, 'Job description must not exceed 100 characters'),
+    .max(20, 'Job description must not exceed 20 characters'),
 })
 
 export const jobCodeSchema = z.object({
@@ -94,12 +94,12 @@ const employeeBaseFields = {
     .string()
     .trim()
     .min(1, 'Last name is required')
-    .max(50, 'Last name must not exceed 50 characters'),
+    .max(15, 'Last name must not exceed 15 characters'),
   firstName: z
     .string()
     .trim()
     .min(1, 'First name is required')
-    .max(50, 'First name must not exceed 50 characters'),
+    .max(15, 'First name must not exceed 15 characters'),
   gender: z.enum(['M', 'F'], {
     message: 'Gender must be M or F',
   }),

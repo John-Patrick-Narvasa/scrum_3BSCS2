@@ -480,13 +480,13 @@ export default function DepartmentManager({
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Department Code (3-4 characters)
+                  Department Code (2–3 characters)
                 </label>
                 <input
                   placeholder="e.g. ADM, FIN, SAL"
                   value={newDept.deptCode}
                   onChange={(e) => setNewDept({ ...newDept, deptCode: e.target.value.toUpperCase() })}
-                  maxLength={4}
+                  maxLength={3}
                   className="w-full p-2.5 border rounded-lg font-mono uppercase bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />
@@ -494,12 +494,13 @@ export default function DepartmentManager({
 
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Department Name
+                  Department Name (max 20 characters)
                 </label>
                 <input
                   placeholder="e.g. Finance & Accounting"
                   value={newDept.deptName}
                   onChange={(e) => setNewDept({ ...newDept, deptName: e.target.value })}
+                  maxLength={20}
                   className="w-full p-2.5 border rounded-lg bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />
@@ -572,11 +573,12 @@ export default function DepartmentManager({
 
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Department Name
+                  Department Name (max 20 characters)
                 </label>
                 <input
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
+                  maxLength={20}
                   className="w-full p-2.5 border rounded-lg bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />

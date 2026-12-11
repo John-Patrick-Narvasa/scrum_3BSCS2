@@ -462,13 +462,13 @@ export default function JobManager({
             <form onSubmit={handleCreate} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Job Code (e.g. DEV, MGR, QA, ACC)
+                  Job Code (2–4 characters, e.g. DEV, MGR, QA)
                 </label>
                 <input
                   placeholder="e.g. DEV"
                   value={newJob.jobCode}
                   onChange={(e) => setNewJob({ ...newJob, jobCode: e.target.value.toUpperCase() })}
-                  maxLength={10}
+                  maxLength={4}
                   className="w-full p-2.5 border rounded-lg font-mono uppercase bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />
@@ -476,12 +476,13 @@ export default function JobManager({
 
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Job Description / Role Title
+                  Job Description / Role Title (max 20 characters)
                 </label>
                 <input
-                  placeholder="e.g. Senior Software Engineer"
+                  placeholder="e.g. Software Developer"
                   value={newJob.jobDesc}
                   onChange={(e) => setNewJob({ ...newJob, jobDesc: e.target.value })}
+                  maxLength={20}
                   className="w-full p-2.5 border rounded-lg bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />
@@ -567,11 +568,12 @@ export default function JobManager({
 
               <div>
                 <label className="block font-semibold mb-1 text-charcoal-text dark:text-dark-text">
-                  Job Description
+                  Job Description (max 20 characters)
                 </label>
                 <input
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
+                  maxLength={20}
                   className="w-full p-2.5 border rounded-lg bg-gray-50 dark:bg-dark-bg text-charcoal-text dark:text-dark-text focus:ring-1 focus:ring-primary-green"
                   required
                 />

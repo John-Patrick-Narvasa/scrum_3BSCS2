@@ -2,6 +2,7 @@
 // SALES SERVICE
 // ==========================================
 import { createClient } from '@/lib/supabase/server'
+import { trySoftDeleteRpc } from '@/lib/services/soft-delete.helper'
 import { getCurrentAuthUserContext } from '@/lib/services/auth.service'
 import {
   SalesQueryInput,
@@ -408,18 +409,26 @@ export async function updateSaleLine(input: UpdateSaleLineInput) {
   return { success: true }
 }
 
-// softDeleteSaleLine() - RPC delete_sale_line wrapper (soft-deletes line, verifies total >= sum of active payments)
+// softDeleteSaleLine() - RPC soft_delete_record wrapper with direct update fallback
 export async function softDeleteSaleLine(key: SaleLineKeyInput) {
   const supabase = await createClient()
 
-  // Invokes delete_sale_line RPC from 008_rpc.sql (verifies remaining sale total >= active payments)
-  const { error } = await supabase
-    .from('salesdetail')
-    .update({ is_deleted: true }) // <-- FIXED: replaced non-existent delete_sale_line RPC
-    .eq('transno', key.transNo)
-    .eq('prodcode', key.prodCode)
+  const { handled } = await trySoftDeleteRpc(supabase, {
+    p_entity: 'salesdetail',
+    p_key1: key.transNo,
+    p_key2: key.prodCode,
+  })
 
-  if (error) throw new Error(error.message)
+  if (!handled) {
+    const { error } = await supabase
+      .from('salesdetail')
+      .update({ is_deleted: true })
+      .eq('transno', key.transNo)
+      .eq('prodcode', key.prodCode)
+
+    if (error) throw new Error(error.message)
+  }
+
   return { success: true }
 }
 
