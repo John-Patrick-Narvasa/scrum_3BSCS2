@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   createDepartmentAction,
   updateDepartmentAction,
@@ -66,6 +67,7 @@ export default function DepartmentManager({
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [newDept, setNewDept] = useState({ deptCode: '', deptName: '' })
   const [editingDept, setEditingDept] = useState<DepartmentRow | null>(null)
 
@@ -183,6 +185,7 @@ export default function DepartmentManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmDept) return
     const deptCode = deleteConfirmDept.deptcode
+    const deptLabel = `${deptCode}${deleteConfirmDept.deptname ? ` (${deleteConfirmDept.deptname})` : ''}`
     setDeleteConfirmDept(null)
     setFeedback(null)
 
@@ -199,8 +202,11 @@ export default function DepartmentManager({
       setFeedback({
         type: 'err',
         text: res.error || 'Failed to deactivate department.',
-        details:
-          'Active relational constraint violation: Cannot deactivate this department while active employees or active job history records are associated with it. Please reassign or update dependent records first.',
+        details: 'Active employees or job history records are associated with this department.',
+        action: {
+          label: 'Read more',
+          onClick: () => setCascadeTarget({ id: deptCode, label: deptLabel }),
+        },
       })
     }
   }
@@ -640,6 +646,20 @@ export default function DepartmentManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="department"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )

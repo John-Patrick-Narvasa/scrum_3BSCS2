@@ -110,7 +110,7 @@ export async function deleteSaleAction(input: SaleTransNoInput) {
     revalidateSalesRoutes()
     return {
       success: true,
-      message: `Sales order ${validation.data.transNo} voided.`,
+      message: `Sales order ${validation.data.transNo} deactivated.`,
     }
   } catch (err) {
     return {

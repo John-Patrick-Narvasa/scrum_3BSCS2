@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   createJobAction,
   updateJobAction,
@@ -61,6 +62,7 @@ export default function JobManager({
   }, [initialJobs])
 
   const [q, setQ] = useState(initialQuery)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [status, setStatus] = useState<'Active' | 'Inactive' | 'All'>(initialStatus)
   const [, setFeedback] = useFeedbackToast()
 
@@ -171,6 +173,7 @@ export default function JobManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmJob) return
     const jobCode = deleteConfirmJob.jobcode
+    const jobLabel = `${jobCode}${deleteConfirmJob.jobdesc ? ` (${deleteConfirmJob.jobdesc})` : ''}`
     setDeleteConfirmJob(null)
     setFeedback(null)
 
@@ -182,8 +185,11 @@ export default function JobManager({
       setFeedback({
         type: 'err',
         text: res.error || 'Failed to deactivate job title.',
-        details:
-          'Active relational constraint violation: Cannot deactivate this job title while active job history records or employees are assigned to it. Please update dependent records before soft-deleting.',
+        details: 'Active job history records or employees are assigned to this job title.',
+        action: {
+          label: 'Read more',
+          onClick: () => setCascadeTarget({ id: jobCode, label: jobLabel }),
+        },
       })
     }
   }
@@ -635,6 +641,20 @@ export default function JobManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="job"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )

@@ -141,15 +141,13 @@ export async function updateCustomer(input: UpdateCustomerInput) {
 export async function softDeleteCustomer(custNo: string) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('customer')
     .update({ is_deleted: true })
     .eq('custno', custNo)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { custno: custNo, is_deleted: true }
 }
 
 // restoreCustomer() - set is_deleted = false and write RESTORE stamp log

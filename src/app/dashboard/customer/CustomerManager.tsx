@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useFeedbackToast } from '@/components/ui/ToastProvider'
+import CascadeDeleteModal from '@/components/CascadeDeleteModal'
 import {
   createCustomerAction,
   updateCustomerAction,
@@ -158,6 +159,7 @@ export default function CustomerManager({
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [deleteConfirmCust, setDeleteConfirmCust] = useState<CustomerRow | null>(null)
+  const [cascadeTarget, setCascadeTarget] = useState<{ id: string; label: string } | null>(null)
   const [editingCust, setEditingCust] = useState<CustomerRow | null>(null)
   const [modalError, setModalError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -302,6 +304,7 @@ export default function CustomerManager({
   async function handleConfirmDelete() {
     if (!deleteConfirmCust) return
     const custNo = deleteConfirmCust.custno
+    const custLabel = `${custNo}${deleteConfirmCust.custname ? ` (${deleteConfirmCust.custname})` : ''}`
     setFeedback(null)
 
     const res = await deleteCustomerAction({ custNo })
@@ -312,15 +315,25 @@ export default function CustomerManager({
       router.refresh()
     } else {
       const errText = res.error || 'Delete failed'
+      const hasChildRef =
+        errText.toLowerCase().includes('sales') ||
+        errText.toLowerCase().includes('child') ||
+        errText.toLowerCase().includes('foreign') ||
+        errText.toLowerCase().includes('active')
       const details: string[] = []
-      if (errText.toLowerCase().includes('sales') || errText.toLowerCase().includes('child') || errText.toLowerCase().includes('foreign')) {
+      if (hasChildRef) {
         details.push('Active sales order records associated with this customer.')
-        details.push('Active receivable open balances pending settlement.')
       }
       setFeedback({
         type: 'err',
         text: errText,
         details: details.length > 0 ? details : undefined,
+        action: hasChildRef
+          ? {
+              label: 'Read more',
+              onClick: () => setCascadeTarget({ id: custNo, label: custLabel }),
+            }
+          : undefined,
       })
     }
   }
@@ -767,6 +780,20 @@ export default function CustomerManager({
             </div>
           </div>
         </div>
+      )}
+
+      {cascadeTarget && (
+        <CascadeDeleteModal
+          entityType="customer"
+          entityId={cascadeTarget.id}
+          entityLabel={cascadeTarget.label}
+          onClose={() => setCascadeTarget(null)}
+          onSuccess={(msg) => {
+            setFeedback({ type: 'ok', text: msg })
+            router.refresh()
+          }}
+          onError={(msg) => setFeedback({ type: 'err', text: msg })}
+        />
       )}
     </div>
   )

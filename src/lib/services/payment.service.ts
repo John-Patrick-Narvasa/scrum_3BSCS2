@@ -179,15 +179,13 @@ export async function updatePayment(input: UpdatePaymentInput) {
 export async function softDeletePayment(orNo: string) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('payment')
     .update({ is_deleted: true })
     .eq('orno', orNo)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { orno: orNo, is_deleted: true }
 }
 
 // restorePayment() - restore receipt (re-checks that total payments do not exceed sale total)

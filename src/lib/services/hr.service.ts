@@ -81,15 +81,13 @@ export async function updateDepartment(input: UpdateDepartmentInput) {
 export async function softDeleteDepartment(deptCode: string) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('department')
     .update({ is_deleted: true })
     .eq('deptcode', deptCode)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { deptcode: deptCode, is_deleted: true }
 }
 
 export async function restoreDepartment(deptCode: string) {
@@ -161,15 +159,13 @@ export async function updateJob(input: UpdateJobInput) {
 export async function softDeleteJob(jobCode: string) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('job')
     .update({ is_deleted: true })
     .eq('jobcode', jobCode)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { jobcode: jobCode, is_deleted: true }
 }
 
 export async function restoreJob(jobCode: string) {
@@ -359,15 +355,13 @@ export async function updateEmployee(input: UpdateEmployeeInput) {
 export async function softDeleteEmployee(empNo: string) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('employee')
     .update({ is_deleted: true })
     .eq('empno', empNo)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { empno: empNo, is_deleted: true }
 }
 
 // restoreEmployee() - restore soft-deleted employee
@@ -524,17 +518,15 @@ export async function updateJobHistory(input: UpdateJobHistoryInput) {
 export async function softDeleteJobHistory(key: JobHistoryKeyInput) {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('jobhistory')
     .update({ is_deleted: true })
     .eq('empno', key.empNo)
     .eq('jobcode', key.jobCode)
     .eq('effdate', key.effDate)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { ...key, is_deleted: true }
 }
 
 // restoreJobHistory() - restore job history record

@@ -3,14 +3,21 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, AlertCircle, X } from 'lucide-react'
 
+export interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
 export interface ToastMessage {
   type: 'ok' | 'err'
   text: string
   details?: string | string[]
+  action?: ToastAction
 }
 
 interface ToastItem extends ToastMessage {
   id: string
+  exiting?: boolean
 }
 
 interface ToastContextValue {
@@ -30,20 +37,24 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(existingTimer)
       timersRef.current.delete(id)
     }
-    setToasts((prev) => prev.filter((t) => t.id !== id))
+    setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, exiting: true } : t)))
+    const removeTimer = setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id))
+      timersRef.current.delete(`${id}-remove`)
+    }, 260)
+    timersRef.current.set(`${id}-remove`, removeTimer)
   }, [])
 
   const showToast = useCallback(
     (msg: ToastMessage) => {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-      setToasts((prev) => [...prev.slice(-3), { ...msg, id }])
+      setToasts((prev) => [...prev.slice(-3), { ...msg, id, exiting: false }])
 
-      if (msg.type === 'ok') {
-        const timer = setTimeout(() => {
-          dismissToast(id)
-        }, 5000)
-        timersRef.current.set(id, timer)
-      }
+      const durationMs = msg.action ? 8000 : msg.type === 'ok' ? 4000 : 5500
+      const timer = setTimeout(() => {
+        dismissToast(id)
+      }, durationMs)
+      timersRef.current.set(id, timer)
     },
     [dismissToast]
   )
@@ -60,7 +71,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast, dismissToast }}>
       {children}
 
-      {/* Fixed bottom-right toast stack that follows scroll */}
+      {/* Fixed bottom-right toast stack that follows scroll and fades out */}
       <div
         aria-live="polite"
         className="fixed bottom-4 right-4 z-[70] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2rem)] pointer-events-none print:hidden"
@@ -71,7 +82,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               key={t.id}
               role={isOk ? 'status' : 'alert'}
-              className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-lg shadow-lg border bg-white dark:bg-dark-card text-charcoal-text dark:text-dark-text transition-all ${
+              className={`pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-lg shadow-lg border bg-white dark:bg-dark-card text-charcoal-text dark:text-dark-text transition-all duration-250 ease-out ${
+                t.exiting ? 'opacity-0 translate-y-2 scale-95' : 'opacity-100 translate-y-0 scale-100'
+              } ${
                 isOk
                   ? 'border-leaf-green/40 border-l-4 border-l-leaf-green'
                   : 'border-maroon/40 border-l-4 border-l-maroon'
@@ -97,6 +110,18 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                   <p className="mt-1 text-[11px] text-muted-text dark:text-dark-muted break-words">
                     {Array.isArray(t.details) ? t.details.join(' · ') : t.details}
                   </p>
+                )}
+                {t.action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      t.action?.onClick()
+                      dismissToast(t.id)
+                    }}
+                    className="mt-1.5 inline-flex items-center text-[11px] font-bold underline text-maroon dark:text-red-300 hover:opacity-80"
+                  >
+                    {t.action.label}
+                  </button>
                 )}
               </div>
 
@@ -129,8 +154,7 @@ export function useToast() {
 
 /**
  * Drop-in replacement for local `[feedback, setFeedback]` state in dashboard managers.
- * Triggers a fixed bottom-right toast whenever a non-null feedback message is set,
- * while also returning `feedback` / `setFeedback` if inline dismissal is needed.
+ * Triggers a fixed bottom-right toast whenever a non-null feedback message is set.
  */
 export function useFeedbackToast() {
   const { showToast } = useToast()

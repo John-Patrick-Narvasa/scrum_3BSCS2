@@ -472,19 +472,21 @@ export default function PricingManager({
                   <SortChevron active={sortField === 'unitprice'} ascending={sortAsc} />
                 </div>
               </th>
-              <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('rateStatus')}>
-                <div className="flex items-center gap-1.5">
-                  <span>Rate Status</span>
-                  <SortChevron active={sortField === 'rateStatus'} ascending={sortAsc} />
-                </div>
-              </th>
               {canSeeStamp && (
-                <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
-                  <div className="flex items-center gap-1.5">
-                    <span>Audit Stamp</span>
-                    <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
-                  </div>
-                </th>
+                <>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('rateStatus')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Status</span>
+                      <SortChevron active={sortField === 'rateStatus'} ascending={sortAsc} />
+                    </div>
+                  </th>
+                  <th className="p-3 cursor-pointer hover:text-primary-green transition" onClick={() => handleSort('stamp')}>
+                    <div className="flex items-center gap-1.5">
+                      <span>Audit Stamp</span>
+                      <SortChevron active={sortField === 'stamp'} ascending={sortAsc} />
+                    </div>
+                  </th>
+                </>
               )}
               <th className="p-3 text-right">Actions</th>
             </tr>
@@ -493,7 +495,7 @@ export default function PricingManager({
             {sortedPrices.length === 0 ? (
               <tr>
                 <td
-                  colSpan={canSeeStamp ? 6 : 5}
+                  colSpan={canSeeStamp ? 6 : 4}
                   className="p-6 text-center text-muted-text dark:text-dark-muted"
                 >
                   No price records found.
@@ -542,32 +544,32 @@ export default function PricingManager({
                       )}
                     </td>
 
-                    {/* Rate Status Column - Visible to all roles */}
-                    <td className="p-3 whitespace-nowrap">
-                      {row.isCurrentActive ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-primary-green dark:text-leaf-green border border-leaf-green/40 shadow-xs">
-                          ★ Current Active Price
-                        </span>
-                      ) : row.isFutureScheduled ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300/40">
-                          ⏳ Future Scheduled
-                        </span>
-                      ) : row.is_deleted ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-950/50 text-maroon dark:text-rose-300 border border-maroon/20">
-                          ✕ Inactive (Void)
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text dark:text-dark-muted">
-                          Past Rate
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Stamp Column - Admin / Superadmin Only */}
+                    {/* Status & Stamp Columns - Admin / Superadmin Only */}
                     {canSeeStamp && (
-                      <td className="p-3 text-[11px] font-mono text-muted-text dark:text-dark-muted">
-                        {row.stamp || '-'}
-                      </td>
+                      <>
+                        <td className="p-3 whitespace-nowrap">
+                          {row.isCurrentActive ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/70 text-primary-green dark:text-leaf-green border border-leaf-green/40 shadow-xs">
+                              ★ Current Active Price
+                            </span>
+                          ) : row.isFutureScheduled ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300/40">
+                              ⏳ Future Scheduled
+                            </span>
+                          ) : row.is_deleted ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 dark:bg-rose-950/50 text-maroon dark:text-rose-300 border border-maroon/20">
+                              ✕ Inactive
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 dark:bg-dark-border text-muted-text dark:text-dark-muted">
+                              Past Rate
+                            </span>
+                          )}
+                        </td>
+                        <td className="p-3 text-[11px] font-mono text-muted-text dark:text-dark-muted">
+                          {row.stamp || '-'}
+                        </td>
+                      </>
                     )}
 
                     <td className="p-3 text-right space-x-1.5 whitespace-nowrap">

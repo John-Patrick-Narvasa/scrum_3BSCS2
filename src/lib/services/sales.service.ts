@@ -273,7 +273,7 @@ export async function updateSaleHeader(input: UpdateSaleHeaderInput) {
 export async function softDeleteSale(transNo: string) {
   const supabase = await createClient()
 
-  // Guard against voiding a sale that still has active payment receipts
+  // Guard against deactivating a sale that still has active payment receipts
   const { count: activePayments, error: payCheckErr } = await supabase
     .from('payment')
     .select('*', { count: 'exact', head: true })
@@ -283,7 +283,7 @@ export async function softDeleteSale(transNo: string) {
   if (payCheckErr) throw new Error(payCheckErr.message)
   if ((activePayments ?? 0) > 0) {
     throw new Error(
-      `Cannot void sale ${transNo}: ${activePayments} active payment receipt(s) exist. Void the payments first.`
+      `Cannot deactivate sale ${transNo}: ${activePayments} active payment receipt(s) exist. Deactivate the payments first.`
     )
   }
 
@@ -296,15 +296,13 @@ export async function softDeleteSale(transNo: string) {
 
   if (lineErr) throw new Error(lineErr.message)
 
-  const { data, error } = await supabase
+  const { error } = await supabase
     .from('sales')
     .update({ is_deleted: true })
     .eq('transno', transNo)
-    .select()
-    .single()
 
   if (error) throw new Error(error.message)
-  return data
+  return { transno: transNo, is_deleted: true }
 }
 
 // restoreSale() - restore sales header and detail lines
